@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kuroko Card Arena — Dojin-Kuroko Multi-Genre Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="arena">
+    <header id="topbar">
+      <div class="brand">
+        <span class="badge">CARD BATTLER IR</span>
+        <h1 id="game-title">Kuroko Card Arena</h1>
+      </div>
+      <div class="top-links">
+        <a href="../" class="nav-link">📖 VN Demo</a>
+        <button id="btn-reset" type="button">↻ Restart</button>
+      </div>
+    </header>
+
+    <main id="battlefield">
+      <!-- Player side -->
+      <section class="combatant-card" id="player-panel">
+        <div class="avatar player-avatar">🎭</div>
+        <h2 id="player-name">クロコ</h2>
+        <div class="bar-wrap">
+          <div id="player-hp-bar" class="hp-bar"></div>
+          <span id="player-hp-text" class="bar-label">40 / 40</span>
+        </div>
+        <div class="badges-row">
+          <span class="pill shield-pill">🛡️ Block: <strong id="player-block">0</strong></span>
+          <span class="pill energy-pill">⚡ Energy: <strong id="player-energy">3 / 3</strong></span>
+        </div>
+      </section>
+
+      <!-- Center log / voice line -->
+      <section id="center-feed">
+        <div id="turn-badge">TURN 1</div>
+        <div id="voice-bubble">カードを選んで「OOM ゴーレム」を倒しましょう！</div>
+      </section>
+
+      <!-- Enemy side -->
+      <section class="combatant-card" id="enemy-panel">
+        <div id="enemy-intent" class="intent-badge">Next: ⚔️ 8</div>
+        <div class="avatar enemy-avatar">👾</div>
+        <h2 id="enemy-name">OOM ゴーレム</h2>
+        <div class="bar-wrap">
+          <div id="enemy-hp-bar" class="hp-bar enemy-hp"></div>
+          <span id="enemy-hp-text" class="bar-label">48 / 48</span>
+        </div>
+        <div class="badges-row">
+          <span class="pill shield-pill">🛡️ Block: <strong id="enemy-block">0</strong></span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Hand & Deck Controls -->
+    <section id="hand-area">
+      <div id="deck-info">
+        <span>Draw: <strong id="draw-count">0</strong></span>
+        <span>Discard: <strong id="discard-count">0</strong></span>
+      </div>
+      <div id="hand-cards"></div>
+      <button id="btn-end-turn" type="button" class="end-turn-btn">End Turn ▶</button>
+    </section>
+
+    <!-- Result Modal -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="result-card">
+        <h2 id="result-title">VICTORY!</h2>
+        <p id="result-desc"></p>
+        <div class="result-actions">
+          <button id="btn-play-again" type="button" class="primary-btn">Play Again</button>
+          <a href="../" class="secondary-btn">📖 Play VN Demo</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="card-player.js"></script>
+</body>
+</html>

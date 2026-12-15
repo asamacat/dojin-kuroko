@@ -87,10 +87,12 @@ dojin-kuroko/
 
 ---
 
-## Try the Zero-Setup Web Demo Right Now
+## Try the Zero-Setup Web Demos Right Now
 
-- **Live Browser Demo (GitHub Pages — with generated SVG art, Lo-fi BGM & voice audio)**:  
+- **📖 Visual Novel + SLG-HUD Demo (SVG art, Lo-fi BGM & voice audio)**:  
   👉 **https://asamacat.github.io/dojin-kuroko/**
+- **🃏 Card Battler / Deckbuilder Demo (Multi-Genre Runtime + Web Audio SFX)**:  
+  👉 **https://asamacat.github.io/dojin-kuroko/card/**
 
 Or run locally (no GPU, no Unity, no build step required):
 

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using DojinKuroko.Core.Diagnostics;
 using DojinKuroko.Core.Exporters;
 using DojinKuroko.Core.Models;
+using DojinKuroko.Core.Profiles;
 using DojinKuroko.Core.Validation;
 using DojinKuroko.Providers;
 
@@ -130,23 +131,31 @@ namespace DojinKuroko.Cli
         {
             if (args.Length < 2)
             {
-                Console.Error.WriteLine("Usage: kuroko generate <path/to/game.ir.json> [--role <role>] [--parallel N] [--cmd-art <tpl>] [--cmd-voice <tpl>] [--cmd-music <tpl>] [--url-art <url>] [--url-voice <url>] [--url-music <url>]");
+                Console.Error.WriteLine("Usage: kuroko generate <path/to/game.ir.json> [--profile <name|path>] [--role <role>] [--parallel N] [--cmd-art <tpl>] [--cmd-voice <tpl>] [--cmd-music <tpl>] [--url-art <url>] [--url-voice <url>] [--url-music <url>]");
                 return 1;
             }
 
             var irPath = args[1];
+            var profileArg = GetOption(args, "--profile");
             var roleFilter = GetOption(args, "--role");
             int maxParallel = 1;
+
+            ExecutionProfile? profile = null;
+            if (!string.IsNullOrWhiteSpace(profileArg))
+            {
+                profile = ProfileLoader.Load(profileArg, Directory.GetCurrentDirectory());
+                maxParallel = profile.MaxParallel;
+                Console.WriteLine($"Loaded profile '{profile.Name}' (mode: {profile.Mode}, max_parallel: {profile.MaxParallel}, budget: {profile.MemoryBudgetMb} MiB)");
+            }
+
             if (int.TryParse(GetOption(args, "--parallel"), out var p) && p > 0)
                 maxParallel = p;
 
             var builtin = new BuiltinProceduralGenerator();
-            var map = new Dictionary<string, IAssetGenerator>
-            {
-                ["art-worker"] = ResolveGenerator(GetOption(args, "--cmd-art"), GetOption(args, "--url-art"), ".png", builtin),
-                ["voice-worker"] = ResolveGenerator(GetOption(args, "--cmd-voice"), GetOption(args, "--url-voice"), ".wav", builtin),
-                ["music-worker"] = ResolveGenerator(GetOption(args, "--cmd-music"), GetOption(args, "--url-music"), ".wav", builtin),
-            };
+            var map = new Dictionary<string, IAssetGenerator>();
+            AddRoleGenerator(map, "art-worker", GetOption(args, "--cmd-art"), GetOption(args, "--url-art"), profile?.Providers.GetValueOrDefault("image"), ".png", builtin);
+            AddRoleGenerator(map, "voice-worker", GetOption(args, "--cmd-voice"), GetOption(args, "--url-voice"), profile?.Providers.GetValueOrDefault("tts"), ".wav", builtin);
+            AddRoleGenerator(map, "music-worker", GetOption(args, "--cmd-music"), GetOption(args, "--url-music"), profile?.Providers.GetValueOrDefault("music"), ".wav", builtin);
 
             var pipeline = new GenerationPipeline(map);
             var summary = await pipeline.RunAsync(irPath, roleFilter, maxParallel, Console.WriteLine);
@@ -155,13 +164,43 @@ namespace DojinKuroko.Cli
             return summary.Failed == 0 ? 0 : 1;
         }
 
-        private static IAssetGenerator ResolveGenerator(string? cliCmd, string? httpUrl, string ext, IAssetGenerator fallback)
+        private static void AddRoleGenerator(
+            Dictionary<string, IAssetGenerator> map,
+            string role,
+            string? cliCmd,
+            string? httpUrl,
+            ProviderBinding? binding,
+            string ext,
+            IAssetGenerator fallback)
         {
             if (!string.IsNullOrWhiteSpace(cliCmd))
-                return new CliOneshotGenerator(cliCmd, ext);
+            {
+                map[role] = new CliOneshotGenerator(cliCmd, ext);
+                return;
+            }
             if (!string.IsNullOrWhiteSpace(httpUrl))
-                return new HttpEndpointGenerator(httpUrl, ext);
-            return fallback;
+            {
+                map[role] = new HttpEndpointGenerator(httpUrl, ext);
+                return;
+            }
+            if (binding != null)
+            {
+                if (binding.Adapter is "agent-tool" or "none" or "placeholder")
+                    return; // Intentionally delegated to host AI or skipped
+                if (binding.Adapter == "cli-oneshot" && !string.IsNullOrWhiteSpace(binding.Command))
+                {
+                    map[role] = new CliOneshotGenerator(binding.Command, ext);
+                    return;
+                }
+                if (!string.IsNullOrWhiteSpace(binding.BaseUrl))
+                {
+                    var token = string.IsNullOrWhiteSpace(binding.ApiKeyEnv) ? null : Environment.GetEnvironmentVariable(binding.ApiKeyEnv);
+                    map[role] = new HttpEndpointGenerator(binding.BaseUrl, ext, token);
+                    return;
+                }
+            }
+
+            map[role] = fallback;
         }
 
         private static int RunExport(string[] args)

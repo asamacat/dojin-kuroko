@@ -8,6 +8,7 @@ using DojinKuroko.Core.Assets;
 using DojinKuroko.Core.Diagnostics;
 using DojinKuroko.Core.Exporters;
 using DojinKuroko.Core.Models;
+using DojinKuroko.Core.Profiles;
 using DojinKuroko.Core.Validation;
 using DojinKuroko.Providers;
 
@@ -199,22 +200,31 @@ namespace DojinKuroko.Server
         private static string ExecGenerate(JsonObject args)
         {
             var irPath = ResolveSandboxedPath(RequireString(args, "ir_path"));
+            var profileArg = args["profile"]?.GetValue<string>();
             var roleFilter = args["target_role"]?.GetValue<string>();
-            int maxParallel = args["max_parallel"]?.GetValue<int>() ?? 1;
+
+            ExecutionProfile? profile = null;
+            int maxParallel = 1;
+            if (!string.IsNullOrWhiteSpace(profileArg))
+            {
+                profile = ProfileLoader.Load(profileArg, _workspaceRoot);
+                maxParallel = profile.MaxParallel;
+            }
+            if (args["max_parallel"] != null)
+                maxParallel = Math.Max(1, args["max_parallel"]!.GetValue<int>());
 
             var builtin = new BuiltinProceduralGenerator();
-            var map = new Dictionary<string, IAssetGenerator>
-            {
-                ["art-worker"] = PickGen(args["cmd_art"]?.GetValue<string>(), args["url_art"]?.GetValue<string>(), ".png", builtin),
-                ["voice-worker"] = PickGen(args["cmd_voice"]?.GetValue<string>(), args["url_voice"]?.GetValue<string>(), ".wav", builtin),
-                ["music-worker"] = PickGen(args["cmd_music"]?.GetValue<string>(), args["url_music"]?.GetValue<string>(), ".wav", builtin),
-            };
+            var map = new Dictionary<string, IAssetGenerator>();
+            AddGen(map, "art-worker", args["cmd_art"]?.GetValue<string>(), args["url_art"]?.GetValue<string>(), profile?.Providers.GetValueOrDefault("image"), ".png", builtin);
+            AddGen(map, "voice-worker", args["cmd_voice"]?.GetValue<string>(), args["url_voice"]?.GetValue<string>(), profile?.Providers.GetValueOrDefault("tts"), ".wav", builtin);
+            AddGen(map, "music-worker", args["cmd_music"]?.GetValue<string>(), args["url_music"]?.GetValue<string>(), profile?.Providers.GetValueOrDefault("music"), ".wav", builtin);
 
             var pipeline = new GenerationPipeline(map);
-            var summary = pipeline.RunAsync(irPath, roleFilter, Math.Max(1, maxParallel)).GetAwaiter().GetResult();
+            var summary = pipeline.RunAsync(irPath, roleFilter, maxParallel).GetAwaiter().GetResult();
 
             return new JsonObject
             {
+                ["profile"] = profile?.Name ?? "builtin-default",
                 ["total_found"] = summary.TotalFound,
                 ["generated"] = summary.Generated,
                 ["failed"] = summary.Failed,
@@ -222,11 +232,33 @@ namespace DojinKuroko.Server
             }.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         }
 
-        private static IAssetGenerator PickGen(string? cliCmd, string? httpUrl, string ext, IAssetGenerator fallback)
+        private static void AddGen(
+            Dictionary<string, IAssetGenerator> map,
+            string role,
+            string? cliCmd,
+            string? httpUrl,
+            ProviderBinding? binding,
+            string ext,
+            IAssetGenerator fallback)
         {
-            if (!string.IsNullOrWhiteSpace(cliCmd)) return new CliOneshotGenerator(cliCmd, ext);
-            if (!string.IsNullOrWhiteSpace(httpUrl)) return new HttpEndpointGenerator(httpUrl, ext);
-            return fallback;
+            if (!string.IsNullOrWhiteSpace(cliCmd)) { map[role] = new CliOneshotGenerator(cliCmd, ext); return; }
+            if (!string.IsNullOrWhiteSpace(httpUrl)) { map[role] = new HttpEndpointGenerator(httpUrl, ext); return; }
+            if (binding != null)
+            {
+                if (binding.Adapter is "agent-tool" or "none" or "placeholder") return;
+                if (binding.Adapter == "cli-oneshot" && !string.IsNullOrWhiteSpace(binding.Command))
+                {
+                    map[role] = new CliOneshotGenerator(binding.Command, ext);
+                    return;
+                }
+                if (!string.IsNullOrWhiteSpace(binding.BaseUrl))
+                {
+                    var token = string.IsNullOrWhiteSpace(binding.ApiKeyEnv) ? null : Environment.GetEnvironmentVariable(binding.ApiKeyEnv);
+                    map[role] = new HttpEndpointGenerator(binding.BaseUrl, ext, token);
+                    return;
+                }
+            }
+            map[role] = fallback;
         }
 
         private static string ExecRegisterAsset(JsonObject args)
@@ -371,12 +403,14 @@ namespace DojinKuroko.Server
                 new JsonObject
                 {
                     ["ir_path"] = Prop("string", "Relative path to game.ir.json"),
+                    ["profile"] = Prop("string", "Optional profile name or path (e.g. vm-micro, vm-compact, vm-standard-cpu, gpu-full)"),
                     ["target_role"] = Prop("string", "Optional filter: art-worker, voice-worker, or music-worker"),
                 }, "ir_path"),
             ToolDef("kuroko_generate", "Generate missing images, voices, and BGM (uses built-in procedural SVG/WAV by default, or any configured CLI/HTTP BYOM provider such as Irodori-CPU, Anima-CPU, ComfyUI, ACE).",
                 new JsonObject
                 {
                     ["ir_path"] = Prop("string", "Relative path to game.ir.json"),
+                    ["profile"] = Prop("string", "Optional profile name or path (e.g. vm-micro, vm-compact, vm-standard-cpu, gpu-full)"),
                     ["target_role"] = Prop("string", "Optional filter: art-worker, voice-worker, or music-worker"),
                     ["max_parallel"] = Prop("integer", "Concurrency limit (use 1 for --sequential low-RAM VMs)"),
                     ["cmd_art"] = Prop("string", "Optional CLI template for art-worker (e.g. anima-cpu --prompt {prompt} --out {out})"),

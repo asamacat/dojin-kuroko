@@ -33,6 +33,9 @@ jobs:
           cp -r examples/hello-kuroko demo-work
           dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- generate demo-work/game.ir.json
           dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 demo-work/game.ir.json --out dist/pages
+          mkdir -p dist/pages/card
+          cp web-runtime/card/* dist/pages/card/
+          cp examples/kuroko-cards/card.ir.json dist/pages/card/card.ir.json
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
