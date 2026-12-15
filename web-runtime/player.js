@@ -1,6 +1,8 @@
 /**
- * Dojin-Kuroko Web Runtime (v0.1)
+ * Dojin-Kuroko Web Runtime (v0.2)
  * Zero-dependency HTML5 / itch.io player for Game IR v1 JSON.
+ * Features: Title screen, typewriter text, speaker highlight, audio sliders,
+ * Auto-play, SLG status HUD chips, quick save/load, backlog.
  */
 (function () {
   "use strict";
@@ -18,20 +20,34 @@
       center: document.getElementById("slot-center"),
       right: document.getElementById("slot-right"),
     },
+    titleScreen: document.getElementById("title-screen"),
+    titleHeading: document.getElementById("title-heading"),
+    btnStartNew: document.getElementById("btn-start-new"),
+    btnStartContinue: document.getElementById("btn-start-continue"),
+    hud: document.getElementById("hud"),
     projectTitle: document.getElementById("project-title"),
+    statsBar: document.getElementById("stats-bar"),
     dialogueBox: document.getElementById("dialogue-box"),
     speakerName: document.getElementById("speaker-name"),
     dialogueText: document.getElementById("dialogue-text"),
+    nextIndicator: document.getElementById("next-indicator"),
     choiceLayer: document.getElementById("choice-layer"),
     choiceList: document.getElementById("choice-list"),
     backlogLayer: document.getElementById("backlog-layer"),
     backlogItems: document.getElementById("backlog-items"),
+    settingsLayer: document.getElementById("settings-layer"),
     toast: document.getElementById("toast"),
+    btnAuto: document.getElementById("btn-auto"),
     btnBacklog: document.getElementById("btn-backlog"),
     btnCloseBacklog: document.getElementById("btn-close-backlog"),
     btnSave: document.getElementById("btn-save"),
     btnLoad: document.getElementById("btn-load"),
-    btnMute: document.getElementById("btn-mute"),
+    btnSettings: document.getElementById("btn-settings"),
+    btnCloseSettings: document.getElementById("btn-close-settings"),
+    volBgm: document.getElementById("vol-bgm"),
+    volVoice: document.getElementById("vol-voice"),
+    volSe: document.getElementById("vol-se"),
+    textSpeed: document.getElementById("text-speed"),
   };
 
   let ir = null;
@@ -48,11 +64,22 @@
 
   let waitingForClick = false;
   let waitingForChoice = false;
-  let muted = false;
-  let bgmAudio = new Audio();
-  let voiceAudio = new Audio();
-  let seAudio = new Audio();
+  let autoPlay = false;
+  let autoTimer = null;
+
+  // Typewriter state
+  let typingTimer = null;
+  let fullDialogueText = "";
+  let isTyping = false;
+
+  // Audio elements
+  const bgmAudio = new Audio();
+  const voiceAudio = new Audio();
+  const seAudio = new Audio();
   bgmAudio.loop = true;
+  bgmAudio.volume = parseFloat(el.volBgm.value);
+  voiceAudio.volume = parseFloat(el.volVoice.value);
+  seAudio.volume = parseFloat(el.volSe.value);
 
   function resolvePath(assetPath) {
     if (!assetPath) return null;
@@ -69,12 +96,23 @@
     showToast._timer = setTimeout(() => el.toast.classList.add("hidden"), 1800);
   }
 
+  function renderStatsBar() {
+    el.statsBar.innerHTML = "";
+    for (const [k, v] of Object.entries(state.flags || {})) {
+      if (typeof v === "number") {
+        const chip = document.createElement("span");
+        chip.className = "stat-chip";
+        chip.textContent = `${k}: ${v}`;
+        el.statsBar.appendChild(chip);
+      }
+    }
+  }
+
   function evalCondition(expr) {
     if (!expr) return true;
     const m = expr.trim().match(/^([a-zA-Z0-9_.-]+)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
-    if (!m) {
-      return Boolean(state.flags[expr.trim()]);
-    }
+    if (!m) return Boolean(state.flags[expr.trim()]);
+
     const [, key, op, rawVal] = m;
     const left = state.flags[key];
     let right = rawVal.trim();
@@ -96,26 +134,37 @@
 
   function renderBackground(assetId) {
     state.bg = assetId;
-    el.bgLayer.innerHTML = "";
-    const asset = ir.assets?.backgrounds?.[assetId];
-    const url = resolvePath(asset?.path);
-    if (url) {
-      el.bgLayer.style.backgroundImage = `url("${url}")`;
-    } else {
-      el.bgLayer.style.backgroundImage = "none";
-      const ph = document.createElement("div");
-      ph.className = "bg-placeholder";
-      ph.textContent = `[BG Placeholder: ${assetId}${asset?.prompt ? " — " + asset.prompt : ""}]`;
-      el.bgLayer.appendChild(ph);
-    }
+    el.bgLayer.classList.add("fading");
+    setTimeout(() => {
+      el.bgLayer.innerHTML = "";
+      const asset = ir.assets?.backgrounds?.[assetId];
+      const url = resolvePath(asset?.path);
+      if (url) {
+        el.bgLayer.style.backgroundImage = `url("${url}")`;
+      } else {
+        el.bgLayer.style.backgroundImage = "none";
+        const ph = document.createElement("div");
+        ph.className = "bg-placeholder";
+        ph.textContent = `[BG Placeholder: ${assetId}${asset?.prompt ? " — " + asset.prompt : ""}]`;
+        el.bgLayer.appendChild(ph);
+      }
+      el.bgLayer.classList.remove("fading");
+    }, 120);
   }
 
-  function renderSprites() {
+  function renderSprites(activeSpeakerId = null) {
     for (const slotKey of ["left", "center", "right"]) {
       const container = el.slots[slotKey];
       container.innerHTML = "";
+      container.classList.remove("dimmed", "speaking");
+
       const info = state.sprites[slotKey];
       if (!info) continue;
+
+      if (activeSpeakerId) {
+        if (info.characterId === activeSpeakerId) container.classList.add("speaking");
+        else container.classList.add("dimmed");
+      }
 
       const charDef = ir.characters?.[info.characterId];
       const exprDef = charDef?.image_profile?.expressions?.[info.expression];
@@ -132,9 +181,11 @@
         const nameColor = charDef?.name_color || "#7c9cff";
         ph.style.borderColor = nameColor;
         ph.innerHTML = `
-          <div class="char-badge" style="color:${nameColor}">${charDef?.display_name || info.characterId}</div>
-          <div class="expr-badge">${info.expression}</div>
+          <div class="char-badge" style="color:${nameColor}"></div>
+          <div class="expr-badge"></div>
         `;
+        ph.querySelector(".char-badge").textContent = charDef?.display_name || info.characterId;
+        ph.querySelector(".expr-badge").textContent = info.expression;
         container.appendChild(ph);
       }
     }
@@ -178,14 +229,13 @@
     if (!url) return;
     bgmAudio.src = url;
     bgmAudio.loop = asset?.loop !== false;
-    bgmAudio.muted = muted;
     bgmAudio.play().catch(() => {});
   }
 
   function playVoice(path) {
     voiceAudio.pause();
     const url = resolvePath(path);
-    if (!url || muted) return;
+    if (!url) return;
     voiceAudio.src = url;
     voiceAudio.play().catch(() => {});
   }
@@ -193,12 +243,61 @@
   function playSe(assetId) {
     const asset = ir.assets?.se?.[assetId];
     const url = resolvePath(asset?.path);
-    if (!url || muted) return;
+    if (!url) return;
     seAudio.src = url;
     seAudio.play().catch(() => {});
   }
 
+  function scheduleAutoAdvance() {
+    clearTimeout(autoTimer);
+    if (!autoPlay || !waitingForClick || waitingForChoice) return;
+    autoTimer = setTimeout(() => {
+      if (autoPlay && waitingForClick && !isTyping) {
+        waitingForClick = false;
+        step();
+      }
+    }, 1700);
+  }
+
+  function startTypewriter(text) {
+    clearInterval(typingTimer);
+    clearTimeout(autoTimer);
+    fullDialogueText = text;
+    const speed = parseInt(el.textSpeed.value, 10);
+
+    if (speed <= 0) {
+      el.dialogueText.textContent = text;
+      isTyping = false;
+      el.nextIndicator.classList.remove("hidden");
+      scheduleAutoAdvance();
+      return;
+    }
+
+    el.dialogueText.textContent = "";
+    el.nextIndicator.classList.add("hidden");
+    isTyping = true;
+    let idx = 0;
+    const chars = Array.from(text);
+
+    typingTimer = setInterval(() => {
+      idx += 1;
+      el.dialogueText.textContent = chars.slice(0, idx).join("");
+      if (idx >= chars.length) {
+        finishTypewriter();
+      }
+    }, speed);
+  }
+
+  function finishTypewriter() {
+    clearInterval(typingTimer);
+    el.dialogueText.textContent = fullDialogueText;
+    isTyping = false;
+    el.nextIndicator.classList.remove("hidden");
+    scheduleAutoAdvance();
+  }
+
   function step() {
+    clearTimeout(autoTimer);
     const scene = ir.scenes?.[state.sceneId];
     if (!scene) {
       el.dialogueBox.classList.remove("hidden");
@@ -211,7 +310,7 @@
       el.dialogueBox.classList.remove("hidden");
       el.speakerName.textContent = "FIN";
       el.speakerName.style.color = "#7c9cff";
-      el.dialogueText.textContent = "— End of Scenario — (Click to restart)";
+      startTypewriter("— End of Scenario — (Click to return to Title)");
       waitingForClick = true;
       step._finished = true;
       return;
@@ -262,6 +361,7 @@
         if (op === "add") state.flags[node.key] = Number(cur || 0) + Number(node.value);
         else if (op === "sub") state.flags[node.key] = Number(cur || 0) - Number(node.value);
         else state.flags[node.key] = node.value;
+        renderStatsBar();
         step();
         break;
       }
@@ -283,8 +383,9 @@
         const speaker = charDef?.display_name || "";
         el.speakerName.textContent = speaker;
         el.speakerName.style.color = charDef?.name_color || "#7c9cff";
-        el.dialogueText.textContent = node.text;
         el.dialogueBox.classList.remove("hidden");
+
+        renderSprites(node.character_id || null);
 
         state.backlog.push({ speaker: speaker || "Narration", text: node.text });
         if (state.backlog.length > 100) state.backlog.shift();
@@ -292,7 +393,9 @@
         if (node.voice?.enabled !== false && node.voice?.path) {
           playVoice(node.voice.path);
         }
+
         waitingForClick = true;
+        startTypewriter(node.text);
         break;
       }
 
@@ -324,7 +427,24 @@
     }
   }
 
+  function showTitleScreen() {
+    step._finished = false;
+    playBgm(null, "stop");
+    voiceAudio.pause();
+    el.hud.classList.add("hidden");
+    el.dialogueBox.classList.add("hidden");
+    el.titleScreen.classList.remove("hidden");
+
+    if (localStorage.getItem(saveKey())) {
+      el.btnStartContinue.classList.remove("hidden");
+    } else {
+      el.btnStartContinue.classList.add("hidden");
+    }
+  }
+
   function startFromBeginning() {
+    el.titleScreen.classList.add("hidden");
+    el.hud.classList.remove("hidden");
     step._finished = false;
     state = {
       sceneId: ir.project.entry_scene,
@@ -338,6 +458,7 @@
     };
     el.bgLayer.innerHTML = "";
     el.bgLayer.style.backgroundImage = "none";
+    renderStatsBar();
     renderSprites();
     renderCg(null, false);
     playBgm(null, "stop");
@@ -350,9 +471,7 @@
 
   function saveGame() {
     const snapshot = structuredClone(state);
-    if (waitingForClick && snapshot.nodeIndex > 0) {
-      snapshot.nodeIndex -= 1;
-    }
+    if (waitingForClick && snapshot.nodeIndex > 0) snapshot.nodeIndex -= 1;
     localStorage.setItem(saveKey(), JSON.stringify(snapshot));
     showToast("Quick Saved");
   }
@@ -363,8 +482,11 @@
       showToast("No Save Data");
       return;
     }
+    el.titleScreen.classList.add("hidden");
+    el.hud.classList.remove("hidden");
     state = JSON.parse(raw);
     step._finished = false;
+    renderStatsBar();
     if (state.bg) renderBackground(state.bg);
     renderSprites();
     renderCg(state.cg, Boolean(state.cg));
@@ -390,10 +512,20 @@
     el.backlogItems.scrollTop = el.backlogItems.scrollHeight;
   }
 
+  function hasOpenModal() {
+    return !el.titleScreen.classList.contains("hidden") ||
+      !el.backlogLayer.classList.contains("hidden") ||
+      !el.settingsLayer.classList.contains("hidden");
+  }
+
   el.stage.addEventListener("click", () => {
-    if (waitingForChoice || !el.backlogLayer.classList.contains("hidden")) return;
+    if (waitingForChoice || hasOpenModal()) return;
+    if (isTyping) {
+      finishTypewriter();
+      return;
+    }
     if (step._finished) {
-      startFromBeginning();
+      showTitleScreen();
       return;
     }
     if (waitingForClick) {
@@ -404,23 +536,32 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") {
+      if (hasOpenModal()) return;
       e.preventDefault();
       el.stage.click();
     }
   });
 
+  el.btnStartNew.addEventListener("click", (e) => { e.stopPropagation(); startFromBeginning(); });
+  el.btnStartContinue.addEventListener("click", (e) => { e.stopPropagation(); loadGame(); });
+  el.btnAuto.addEventListener("click", (e) => {
+    e.stopPropagation();
+    autoPlay = !autoPlay;
+    el.btnAuto.textContent = autoPlay ? "Auto: ON" : "Auto: OFF";
+    el.btnAuto.classList.toggle("active", autoPlay);
+    if (autoPlay && !isTyping) scheduleAutoAdvance();
+    else clearTimeout(autoTimer);
+  });
   el.btnBacklog.addEventListener("click", (e) => { e.stopPropagation(); openBacklog(); });
   el.btnCloseBacklog.addEventListener("click", (e) => { e.stopPropagation(); el.backlogLayer.classList.add("hidden"); });
   el.btnSave.addEventListener("click", (e) => { e.stopPropagation(); saveGame(); });
   el.btnLoad.addEventListener("click", (e) => { e.stopPropagation(); loadGame(); });
-  el.btnMute.addEventListener("click", (e) => {
-    e.stopPropagation();
-    muted = !muted;
-    bgmAudio.muted = muted;
-    voiceAudio.muted = muted;
-    seAudio.muted = muted;
-    el.btnMute.textContent = muted ? "Audio: OFF" : "Audio: ON";
-  });
+  el.btnSettings.addEventListener("click", (e) => { e.stopPropagation(); el.settingsLayer.classList.remove("hidden"); });
+  el.btnCloseSettings.addEventListener("click", (e) => { e.stopPropagation(); el.settingsLayer.classList.add("hidden"); });
+
+  el.volBgm.addEventListener("input", () => { bgmAudio.volume = parseFloat(el.volBgm.value); });
+  el.volVoice.addEventListener("input", () => { voiceAudio.volume = parseFloat(el.volVoice.value); });
+  el.volSe.addEventListener("input", () => { seAudio.volume = parseFloat(el.volSe.value); });
 
   fetch(irUrl)
     .then((res) => {
@@ -431,11 +572,13 @@
       ir = data;
       document.title = ir.project.title;
       el.projectTitle.textContent = ir.project.title;
-      startFromBeginning();
+      el.titleHeading.textContent = ir.project.title;
+      showTitleScreen();
     })
     .catch((err) => {
+      el.titleScreen.classList.add("hidden");
       el.dialogueBox.classList.remove("hidden");
       el.speakerName.textContent = "Load Error";
-      el.dialogueText.textContent = `Could not load ${irUrl}: ${err.message}\n(Hint: serve the repository with a local HTTP server, e.g. 'npx serve .' or 'python -m http.server')`;
+      el.dialogueText.textContent = `Could not load ${irUrl}: ${err.message}\n(Hint: serve with 'npx serve .' or 'python -m http.server')`;
     });
 })();

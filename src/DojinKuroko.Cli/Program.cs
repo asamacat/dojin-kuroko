@@ -37,6 +37,7 @@ namespace DojinKuroko.Cli
                     "validate" => RunValidate(args),
                     "generate" => RunGenerateAsync(args).GetAwaiter().GetResult(),
                     "export" => RunExport(args),
+                    "deploy" => RunDeployAsync(args).GetAwaiter().GetResult(),
                     _ => UnknownCommand(args[0]),
                 };
             }
@@ -205,6 +206,30 @@ namespace DojinKuroko.Cli
             }
         }
 
+        private static async Task<int> RunDeployAsync(string[] args)
+        {
+            if (args.Length < 3 || !string.Equals(args[1], "itch", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.Error.WriteLine("Usage: kuroko deploy itch <dist-dir> --target <user/game:channel> [--dry-run]");
+                return 1;
+            }
+
+            var distDir = args[2];
+            var target = GetOption(args, "--target") ?? "";
+            bool dryRun = Array.Exists(args, a => a == "--dry-run");
+            var butlerBin = GetOption(args, "--butler") ?? "butler";
+
+            var res = await ItchDeployer.PushAsync(distDir, target, dryRun, butlerBin);
+            if (res.Success)
+            {
+                Console.WriteLine(res.Output);
+                return 0;
+            }
+
+            Console.Error.WriteLine($"[deploy error] {res.Error}");
+            return 1;
+        }
+
         private static GameIrDocument LoadIr(string path)
         {
             if (!File.Exists(path))
@@ -258,6 +283,7 @@ namespace DojinKuroko.Cli
                   kuroko generate <path/to/game.ir.json> [--role <role>] [--parallel N] [--cmd-art <tpl>] [--cmd-voice <tpl>] [--cmd-music <tpl>] [--url-art <url>] [--url-voice <url>] [--url-music <url>]
                   kuroko export html5 <path/to/game.ir.json> --out <dir> [--web-runtime <dir>]
                   kuroko export unity <path/to/game.ir.json> --out <dir>
+                  kuroko deploy itch <dist-dir> --target <user/game:channel> [--dry-run]
                 """);
         }
     }

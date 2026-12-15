@@ -120,8 +120,47 @@ kuroko export --target unity --out ./dist/unity
 kuroko export --target html5 --out ./dist/html5
 
 # 5. Push HTML5 preview directly to itch.io via butler
-kuroko deploy itch --dir ./dist/html5 --target yourname/my-novel:html5
+kuroko deploy itch ./dist/html5 --target yourname/my-novel:html5 --dry-run
 ```
+
+---
+
+## MCP Client Configuration (Muse.ai / Claude / Antigravity / Cursor)
+
+Point any MCP-compatible agent client to `kuroko-mcp` (NativeAOT binary or `dotnet run`):
+
+```json
+{
+  "mcpServers": {
+    "dojin-kuroko": {
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "src/DojinKuroko.Server",
+        "-c",
+        "Release",
+        "--",
+        "--root",
+        "."
+      ]
+    }
+  }
+}
+```
+
+Exposed MCP tools: `kuroko_doctor`, `kuroko_validate`, `kuroko_pending_tasks`, `kuroko_generate`, `kuroko_register_asset`, `kuroko_export_html5`, `kuroko_export_unity`, `kuroko_deploy_itch`.
+
+---
+
+## Beyond Visual Novels (Multi-Genre Vision)
+
+While v0.1 ships with a Visual Novel + SLG-HUD Web Player (`flags` numeric stats rendered live), `dojin-kuroko` is designed to grow into multiple doujin/indie genres via modular runtime templates (`web-runtime/<genre>/` and Unity UPM modules):
+
+- **VN / ADV + Raising SLG** (live stat HUD, day/action loops, affection routes)
+- **Top-Down RPG / Exploration** (tile maps, encounters, RPG Maker MZ JSON export)
+- **Card Battler / Deckbuilder** (declarative card/effect tables + AI-generated card art & voice lines)
+- **2D Action / Mini-Games** (Canvas / PixiJS / Unity 2D entity templates)
 
 ---
 

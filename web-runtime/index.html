@@ -8,7 +8,7 @@
 </head>
 <body>
   <div id="stage-wrapper">
-    <div id="stage" role="application" aria-label="Dojin-Kuroko Visual Novel Stage">
+    <div id="stage" role="application" aria-label="Dojin-Kuroko Game Stage">
       <!-- Background layer -->
       <div id="bg-layer" class="layer"></div>
 
@@ -22,14 +22,30 @@
       <!-- Event CG layer -->
       <div id="cg-layer" class="layer hidden"></div>
 
+      <!-- Title Screen Overlay (also unlocks browser audio autoplay cleanly) -->
+      <div id="title-screen" class="overlay">
+        <div class="title-card">
+          <div class="title-badge">POWERED BY DOJIN-KUROKO</div>
+          <h1 id="title-heading">Loading...</h1>
+          <div class="title-buttons">
+            <button id="btn-start-new" type="button" class="primary-btn">New Game</button>
+            <button id="btn-start-continue" type="button" class="secondary-btn hidden">Continue</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Top HUD -->
-      <header id="hud">
-        <span id="project-title">Dojin-Kuroko</span>
+      <header id="hud" class="hidden">
+        <div class="hud-left">
+          <span id="project-title">Dojin-Kuroko</span>
+          <div id="stats-bar" aria-label="Game Status"></div>
+        </div>
         <div class="hud-actions">
+          <button id="btn-auto" type="button" title="Toggle Auto-Play">Auto: OFF</button>
           <button id="btn-backlog" type="button" title="Backlog">Log</button>
           <button id="btn-save" type="button" title="Quick Save">Save</button>
           <button id="btn-load" type="button" title="Quick Load">Load</button>
-          <button id="btn-mute" type="button" title="Toggle Mute">Audio: ON</button>
+          <button id="btn-settings" type="button" title="Audio & Text Settings">Settings</button>
         </div>
       </header>
 
@@ -46,6 +62,34 @@
             <button id="btn-close-backlog" type="button">Close</button>
           </div>
           <div id="backlog-items"></div>
+        </div>
+      </div>
+
+      <!-- Settings overlay (Audio volumes & text speed) -->
+      <div id="settings-layer" class="overlay hidden">
+        <div class="modal-card settings-card">
+          <div class="modal-header">
+            <h2>Settings</h2>
+            <button id="btn-close-settings" type="button">Close</button>
+          </div>
+          <div class="settings-body">
+            <label class="setting-row">
+              <span>BGM Volume</span>
+              <input id="vol-bgm" type="range" min="0" max="1" step="0.05" value="0.55" />
+            </label>
+            <label class="setting-row">
+              <span>Voice Volume</span>
+              <input id="vol-voice" type="range" min="0" max="1" step="0.05" value="0.90" />
+            </label>
+            <label class="setting-row">
+              <span>SE Volume</span>
+              <input id="vol-se" type="range" min="0" max="1" step="0.05" value="0.80" />
+            </label>
+            <label class="setting-row">
+              <span>Text Speed (ms/char)</span>
+              <input id="text-speed" type="range" min="0" max="60" step="5" value="22" />
+            </label>
+          </div>
         </div>
       </div>
 

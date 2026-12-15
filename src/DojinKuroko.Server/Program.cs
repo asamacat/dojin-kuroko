@@ -120,6 +120,7 @@ namespace DojinKuroko.Server
                     "kuroko_register_asset" => ExecRegisterAsset(args),
                     "kuroko_export_html5" => ExecExportHtml5(args),
                     "kuroko_export_unity" => ExecExportUnity(args),
+                    "kuroko_deploy_itch" => ExecDeployItch(args),
                     _ => throw new ArgumentException($"Unknown tool: {toolName}"),
                 };
 
@@ -285,6 +286,24 @@ namespace DojinKuroko.Server
             return JsonSerializer.Serialize(manifest, GameIrJsonContext.Default.UnityBundleManifest);
         }
 
+        private static string ExecDeployItch(JsonObject args)
+        {
+            var distDir = ResolveSandboxedPath(RequireString(args, "dist_dir"));
+            var target = RequireString(args, "itch_target");
+            bool dryRun = args["dry_run"]?.GetValue<bool>() ?? true;
+
+            var res = ItchDeployer.PushAsync(distDir, target, dryRun).GetAwaiter().GetResult();
+            if (!res.Success)
+                throw new InvalidOperationException(res.Error ?? "butler push failed.");
+
+            return new JsonObject
+            {
+                ["status"] = res.DryRun ? "dry-run" : "deployed",
+                ["command"] = res.CommandPreview,
+                ["output"] = res.Output,
+            }.ToJsonString();
+        }
+
         private static string ResolveSandboxedPath(string inputPath)
         {
             var combined = Path.IsPathRooted(inputPath)
@@ -387,7 +406,14 @@ namespace DojinKuroko.Server
                 {
                     ["ir_path"] = Prop("string", "Relative path to game.ir.json"),
                     ["out_dir"] = Prop("string", "Output directory (e.g. dist/unity)"),
-                }, "ir_path", "out_dir"));
+                }, "ir_path", "out_dir"),
+            ToolDef("kuroko_deploy_itch", "Deploy an exported HTML5 or desktop build to itch.io via butler CLI (defaults to dry_run=true for safety).",
+                new JsonObject
+                {
+                    ["dist_dir"] = Prop("string", "Directory to push (e.g. dist/html5)"),
+                    ["itch_target"] = Prop("string", "itch.io target in 'user/game:channel' format"),
+                    ["dry_run"] = Prop("boolean", "Preview command without uploading (default: true)"),
+                }, "dist_dir", "itch_target"));
 
         private static JsonObject ToolDef(string name, string description, JsonObject properties, params string[] required)
         {

@@ -44,7 +44,11 @@
   - GitHub Issues / PR Comments adapter
   - External multi-agent board webhook/MCP adapter (e.g., Crosswalk-style boards)
 
-### v2.0 — Multi-Engine Exporter Ecosystem
+### v2.0 — Multi-Engine & Multi-Genre Ecosystem
+- [ ] **Multi-Genre Web & Unity Templates**:
+  - **Raising SLG / Management** (calendar turns, stat checks, shop/schedule screens — building on v0.2 live status HUD)
+  - **Card Battler / Deckbuilder** (JSON card/skill tables + AI-generated card art, voices, and battle BGM)
+  - **Top-Down 2D RPG & Action Mini-Games** (tilemap/entity IR modules for Canvas/PixiJS & Unity 2D)
 - [ ] **RPG Maker MZ / MV** Exporter (`data/*.json` + `img/` `audio/`)
 - [ ] **Ren'Py** Exporter (`.rpy` + `game/`)
 - [ ] **Godot 4.x** Exporter (`.tscn` + `.gd` / C#)
