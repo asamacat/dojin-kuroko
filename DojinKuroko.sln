@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DojinKuroko.Cli", "src\Doji
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DojinKuroko.Server", "src\DojinKuroko.Server\DojinKuroko.Server.csproj", "{D9AEADF1-A85D-4E59-B1FC-F85D07779C13}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DojinKuroko.Providers", "src\DojinKuroko.Providers\DojinKuroko.Providers.csproj", "{974241D9-FD0B-4447-ABCA-026AF0DAF93E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -32,10 +34,15 @@ Global
 		{D9AEADF1-A85D-4E59-B1FC-F85D07779C13}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D9AEADF1-A85D-4E59-B1FC-F85D07779C13}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D9AEADF1-A85D-4E59-B1FC-F85D07779C13}.Release|Any CPU.Build.0 = Release|Any CPU
+		{974241D9-FD0B-4447-ABCA-026AF0DAF93E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{974241D9-FD0B-4447-ABCA-026AF0DAF93E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{974241D9-FD0B-4447-ABCA-026AF0DAF93E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{974241D9-FD0B-4447-ABCA-026AF0DAF93E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{41D4B41C-B4B9-489B-8E0A-D55414398E0B} = {B8528AB5-0CCE-4B44-9C7C-B1A6A30C9F1D}
 		{9E777586-1E9E-42D3-9DEA-F4EA2C37BF91} = {B8528AB5-0CCE-4B44-9C7C-B1A6A30C9F1D}
 		{D9AEADF1-A85D-4E59-B1FC-F85D07779C13} = {B8528AB5-0CCE-4B44-9C7C-B1A6A30C9F1D}
+		{974241D9-FD0B-4447-ABCA-026AF0DAF93E} = {B8528AB5-0CCE-4B44-9C7C-B1A6A30C9F1D}
 	EndGlobalSection
 EndGlobal

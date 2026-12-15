@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
 using DojinKuroko.Core.Diagnostics;
 using DojinKuroko.Core.Exporters;
 using DojinKuroko.Core.Models;
 using DojinKuroko.Core.Validation;
+using DojinKuroko.Providers;
 
 namespace DojinKuroko.Cli
 {
@@ -32,6 +35,7 @@ namespace DojinKuroko.Cli
                 {
                     "doctor" => RunDoctor(args),
                     "validate" => RunValidate(args),
+                    "generate" => RunGenerateAsync(args).GetAwaiter().GetResult(),
                     "export" => RunExport(args),
                     _ => UnknownCommand(args[0]),
                 };
@@ -119,6 +123,44 @@ namespace DojinKuroko.Cli
 
             Console.Error.WriteLine($"Validation FAILED with {res.Errors.Count} error(s).");
             return 1;
+        }
+
+        private static async Task<int> RunGenerateAsync(string[] args)
+        {
+            if (args.Length < 2)
+            {
+                Console.Error.WriteLine("Usage: kuroko generate <path/to/game.ir.json> [--role <role>] [--parallel N] [--cmd-art <tpl>] [--cmd-voice <tpl>] [--cmd-music <tpl>] [--url-art <url>] [--url-voice <url>] [--url-music <url>]");
+                return 1;
+            }
+
+            var irPath = args[1];
+            var roleFilter = GetOption(args, "--role");
+            int maxParallel = 1;
+            if (int.TryParse(GetOption(args, "--parallel"), out var p) && p > 0)
+                maxParallel = p;
+
+            var builtin = new BuiltinProceduralGenerator();
+            var map = new Dictionary<string, IAssetGenerator>
+            {
+                ["art-worker"] = ResolveGenerator(GetOption(args, "--cmd-art"), GetOption(args, "--url-art"), ".png", builtin),
+                ["voice-worker"] = ResolveGenerator(GetOption(args, "--cmd-voice"), GetOption(args, "--url-voice"), ".wav", builtin),
+                ["music-worker"] = ResolveGenerator(GetOption(args, "--cmd-music"), GetOption(args, "--url-music"), ".wav", builtin),
+            };
+
+            var pipeline = new GenerationPipeline(map);
+            var summary = await pipeline.RunAsync(irPath, roleFilter, maxParallel, Console.WriteLine);
+
+            Console.WriteLine($"Generation finished: {summary.Generated}/{summary.TotalFound} succeeded, {summary.Failed} failed.");
+            return summary.Failed == 0 ? 0 : 1;
+        }
+
+        private static IAssetGenerator ResolveGenerator(string? cliCmd, string? httpUrl, string ext, IAssetGenerator fallback)
+        {
+            if (!string.IsNullOrWhiteSpace(cliCmd))
+                return new CliOneshotGenerator(cliCmd, ext);
+            if (!string.IsNullOrWhiteSpace(httpUrl))
+                return new HttpEndpointGenerator(httpUrl, ext);
+            return fallback;
         }
 
         private static int RunExport(string[] args)
@@ -213,6 +255,7 @@ namespace DojinKuroko.Cli
                 Usage:
                   kuroko doctor [--json]
                   kuroko validate <path/to/game.ir.json> [--pending-json]
+                  kuroko generate <path/to/game.ir.json> [--role <role>] [--parallel N] [--cmd-art <tpl>] [--cmd-voice <tpl>] [--cmd-music <tpl>] [--url-art <url>] [--url-voice <url>] [--url-music <url>]
                   kuroko export html5 <path/to/game.ir.json> --out <dir> [--web-runtime <dir>]
                   kuroko export unity <path/to/game.ir.json> --out <dir>
                 """);

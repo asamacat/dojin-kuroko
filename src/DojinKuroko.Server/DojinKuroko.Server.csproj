@@ -11,5 +11,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DojinKuroko.Core\DojinKuroko.Core.csproj" />
+    <ProjectReference Include="..\DojinKuroko.Providers\DojinKuroko.Providers.csproj" />
   </ItemGroup>
 </Project>
