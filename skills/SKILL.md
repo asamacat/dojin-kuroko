@@ -21,9 +21,11 @@ Use this skill when an agent is tasked with planning, authoring, generating asse
 
 Follow these 6 phases in order. Pause for user review at **Phase 2** (outline/characters) and **Phase 6** (before public deploy).
 
-### Phase 1: Project Initialization & Provider Check
+### Phase 1: Environment Check (`kuroko doctor`) & Project Initialization
+- **Always run `kuroko doctor` first** to measure free RAM, CPU cores, swap, and disk/`tmpfs` limits.
+- Select the matching profile from `profiles/` (`vm-micro`, `vm-compact`, `vm-standard-cpu`, or `gpu-full`) so the sandbox never hits an OOM kill or fills a small `tmpfs` root.
 - Call `project_init` (or `kuroko init`) with title, resolution (default `1920x1080`), primary language, and target exporters (`unity`, `html5`).
-- Verify provider connectivity (`llm`, `image`, `tts`, `music`) in `kuroko.providers.yaml` (local or remote GPU endpoints).
+- Verify provider connectivity (`llm`, `image`, `tts`, `music`) in `kuroko.providers.yaml`.
 
 ### Phase 2: World & Character Definition
 - Draft the story outline, flag table (e.g., affection points, route flags), and ending conditions.

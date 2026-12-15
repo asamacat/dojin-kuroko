@@ -1,0 +1,40 @@
+# Dojin-Kuroko Provider Profile: vm-standard-cpu
+# Target: Standard CPU VMs (8+ GiB free RAM, 4–9 vCPU, no swap), e.g., OpenAI dots / Claude Duet
+# Strategy: Full local CPU generation using --sequential mode to stay safely under 8 GiB RAM.
+#           IMPORTANT: Keep cache_dir and models on persistent disk, NOT on root tmpfs!
+
+profile: vm-standard-cpu
+execution:
+  mode: sequential
+  max_parallel: 1
+  memory_budget_mb: 6144
+  cache_dir: "${KUROKO_CACHE_DIR:-./.kuroko-cache}"
+  avoid_tmpfs: true
+
+providers:
+  llm:
+    adapter: llama-cli-oneshot
+    binary: "${LLAMA_CLI_BIN:-llama-cli}"
+    model_path: "${LLM_GGUF_PATH:-./models/model-7b-q4_k_m.gguf}"
+    threads: 8
+    ctx_size: 8192
+
+  image:
+    adapter: sd-cpp-oneshot
+    binary: "${SD_CPP_BIN:-sd}"
+    model_path: "${SD_MODEL_PATH:-./models/sd-turbo-4step.safetensors}"
+    steps: 4
+    cfg_scale: 1.5
+    width: 768
+    height: 768
+
+  tts:
+    adapter: kokoro-onnx-oneshot
+    # Alternative: voicevox-cpu / style-bert-vits2-cpu
+    binary: "${KOKORO_BIN:-kokoro-tts}"
+    speaker_id: "${TTS_SPEAKER_ID:-default}"
+
+  music:
+    adapter: fluidsynth-midi
+    # Alternative for AI audio on CPU (slower batch): musicgen-small-onnx
+    soundfont_path: "${SOUNDFONT_PATH:-./assets/gm.sf2}"

@@ -59,6 +59,20 @@ All providers are configured via `kuroko.providers.yaml` with environment variab
 ### Post-Processing
 - Audio normalization, silence trimming, and `.wav -> .ogg` conversion delegate to `ffmpeg` (optional external CLI on the VM) so Core stays NativeAOT-compatible and dependency-free.
 
+### 3.1 VM-Adaptive Execution Profiles & `kuroko doctor`
+Cloud AI sandboxes vary drastically in free RAM, swap availability, and root `tmpfs` limits (for example, ~0.46 GiB free RAM with no swap on ultra-constrained VMs vs. ~8.5 GiB free RAM with a small `tmpfs` root on mid-sized CPU VMs).
+
+`dojin-kuroko` ships 4 reference profiles under `profiles/`:
+
+| Profile | Target Free RAM | Execution Mode | Strategy |
+|---|---|---|---|
+| `vm-micro` | `< 512 MiB` | `remote-only` | Core binary only (~30 MiB). Zero local inference to guarantee no OOM kills. |
+| `vm-compact` | `2–4 GiB` | `sequential` | One-shot spawn & immediate exit per task (`3B GGUF`, `Piper/Kokoro`, `FluidSynth`). |
+| `vm-standard-cpu` | `8+ GiB` | `sequential` | Full local CPU pipeline (`7B GGUF`, `sd.cpp` 4-step, `Kokoro/SBV2`, `FluidSynth`/`MusicGen-Small`). Forces cache/models off `tmpfs`. |
+| `gpu-full` | GPU host / remote | `parallel` | Concurrent HTTP requests to resident LLM, ComfyUI, Irodori-TTS, and ACE servers. |
+
+- **`kuroko doctor`**: Inspects available RAM, CPU cores, swap, and disk/tmpfs constraints, then recommends the safest profile and warns if `cache_dir` sits on a `tmpfs` mount.
+
 ---
 
 ## 4. Game IR & Content-Hash Cache

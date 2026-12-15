@@ -1,0 +1,35 @@
+# Dojin-Kuroko Provider Profile: vm-compact
+# Target: Compact CPU VMs (2–4 GiB free RAM, no swap), e.g., xAI Grok Bot (~3.19 GiB free)
+# Strategy: On-demand sequential execution (--sequential). Never keep multiple servers resident;
+#           spawn one lightweight inference process at a time and release RAM immediately on exit.
+
+profile: vm-compact
+execution:
+  mode: sequential
+  max_parallel: 1
+  memory_budget_mb: 2560
+  cache_dir: "${KUROKO_CACHE_DIR:-./.kuroko-cache}"
+  avoid_tmpfs: true
+
+providers:
+  llm:
+    adapter: llama-cli-oneshot
+    binary: "${LLAMA_CLI_BIN:-llama-cli}"
+    model_path: "${LLM_GGUF_PATH:-./models/model-3b-q4_k_m.gguf}"
+    threads: 4
+    ctx_size: 4096
+
+  image:
+    adapter: placeholder
+    # Optional remote ComfyUI if user connects an external GPU:
+    # adapter: comfyui
+    # base_url: "${COMFYUI_URL}"
+
+  tts:
+    adapter: piper-onnx-oneshot
+    binary: "${PIPER_BIN:-piper}"
+    model_path: "${PIPER_MODEL_PATH:-./models/tts-voice.onnx}"
+
+  music:
+    adapter: fluidsynth-midi
+    soundfont_path: "${SOUNDFONT_PATH:-./assets/gm.sf2}"

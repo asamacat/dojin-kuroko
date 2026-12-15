@@ -1,0 +1,31 @@
+# Dojin-Kuroko Provider Profile: gpu-full
+# Target: Local GPU workstation (NVIDIA CUDA / AMD ROCm+Vulkan) or Cloud GPU (RunPod, etc.)
+# Strategy: Parallel HTTP execution against resident high-quality local/cloud AI servers.
+
+profile: gpu-full
+execution:
+  mode: parallel
+  max_parallel: 4
+  memory_budget_mb: 0
+  cache_dir: "${KUROKO_CACHE_DIR:-./.kuroko-cache}"
+  avoid_tmpfs: false
+
+providers:
+  llm:
+    adapter: openai-compat
+    base_url: "${LLM_API_URL:-http://127.0.0.1:8080/v1}"
+    api_key_env: "LLM_API_KEY"
+    model: "${LLM_MODEL:-local-uncensored}"
+
+  image:
+    adapter: comfyui
+    base_url: "${COMFYUI_URL:-http://127.0.0.1:8188}"
+    workflow_dir: "./workflows/comfyui"
+
+  tts:
+    adapter: irodori-tts
+    base_url: "${IRODORI_TTS_URL:-http://127.0.0.1:8001}"
+
+  music:
+    adapter: ace-music
+    base_url: "${ACE_MUSIC_URL:-http://127.0.0.1:8002}"
