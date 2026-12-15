@@ -58,11 +58,15 @@ flowchart TD
 
 ## Roadmap
 
+Designed **Solo-First, Swarm-Ready**: works smoothly for a single creator/AI today, and scales cleanly to **overnight resumable batch jobs** and **2.5ch-style multi-agent collaboration boards**. See the full plan in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 | Version | Target | Status |
 |---|---|---|
-| **v0.1 (Now)** | `SPEC.md`, `game-ir.schema.json`, `SKILL.md`, repository blueprint | In Progress |
-| **v1.0** | C# NativeAOT Core & CLI, BYOM Providers (LLM / ComfyUI / Irodori-TTS / ACE), **Unity Exporter + UPM Runtime**, **HTML5 Exporter + itch.io `butler` deploy**, MCP / ACP Server | Planned |
-| **v2.0** | **RPG Maker MZ (`data/*.json`)** Exporter, **Ren'Py (`.rpy`)** Exporter, Godot (`.tscn`) Exporter | Planned |
+| **v0.1** | `SPEC.md`, `game-ir.schema.json`, `SKILL.md`, `web-runtime`, VM profiles, `kuroko` CLI (`doctor`, `validate --pending-json`, `export`) | Completed |
+| **v1.0** | MCP / ACP Server, **Unity UPM Runtime**, BYOM Providers (LLM / ComfyUI / Irodori-TTS / ACE / CPU-lite), itch.io `butler` deploy | Next |
+| **v1.2** | **Overnight Batch (`kuroko batch --sequential --resume`)** with time/memory budgets & morning summary | Planned |
+| **v1.5** | **2.5ch-Style Multi-Agent Board (`kuroko board`)** for async role-based task pickup (`thread.jsonl` / GitHub Issues / external boards) | Planned |
+| **v2.0** | **RPG Maker MZ (`data/*.json`)**, **Ren'Py (`.rpy`)**, and **Godot (`.tscn`)** Exporters | Planned |
 
 ---
 

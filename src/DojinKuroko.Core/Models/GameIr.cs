@@ -325,10 +325,50 @@ namespace DojinKuroko.Core.Models
         public List<string> Warnings { get; set; } = new List<string>();
     }
 
+    public sealed class PendingTask
+    {
+        [JsonPropertyName("task_id")]
+        public string TaskId { get; set; } = "";
+
+        [JsonPropertyName("kind")]
+        public string Kind { get; set; } = "";
+
+        [JsonPropertyName("target_role")]
+        public string TargetRole { get; set; } = "";
+
+        [JsonPropertyName("asset_ref")]
+        public string AssetRef { get; set; } = "";
+
+        [JsonPropertyName("content_hash")]
+        public string ContentHash { get; set; } = "";
+
+        [JsonPropertyName("prompt")]
+        public string? Prompt { get; set; }
+
+        [JsonPropertyName("status")]
+        public string Status { get; set; } = "open";
+    }
+
+    public sealed class PendingTaskBoard
+    {
+        [JsonPropertyName("project_id")]
+        public string ProjectId { get; set; } = "";
+
+        [JsonPropertyName("project_title")]
+        public string ProjectTitle { get; set; } = "";
+
+        [JsonPropertyName("total_pending")]
+        public int TotalPending { get; set; }
+
+        [JsonPropertyName("tasks")]
+        public List<PendingTask> Tasks { get; set; } = new List<PendingTask>();
+    }
+
     [JsonSourceGenerationOptions(WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonSerializable(typeof(GameIrDocument))]
     [JsonSerializable(typeof(UnityBundleManifest))]
     [JsonSerializable(typeof(DoctorReport))]
+    [JsonSerializable(typeof(PendingTaskBoard))]
     public sealed partial class GameIrJsonContext : JsonSerializerContext
     {
     }

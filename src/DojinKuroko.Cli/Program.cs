@@ -76,13 +76,27 @@ namespace DojinKuroko.Cli
         {
             if (args.Length < 2)
             {
-                Console.Error.WriteLine("Usage: kuroko validate <path/to/game.ir.json>");
+                Console.Error.WriteLine("Usage: kuroko validate <path/to/game.ir.json> [--pending-json]");
                 return 1;
             }
 
             var path = args[1];
+            bool pendingJson = Array.Exists(args, a => a == "--pending-json");
             var doc = LoadIr(path);
             var res = GameIrValidator.Validate(doc);
+
+            if (pendingJson)
+            {
+                var board = new PendingTaskBoard
+                {
+                    ProjectId = doc.Project.Id,
+                    ProjectTitle = doc.Project.Title,
+                    TotalPending = res.PendingTasks.Count,
+                    Tasks = res.PendingTasks,
+                };
+                Console.WriteLine(JsonSerializer.Serialize(board, GameIrJsonContext.Default.PendingTaskBoard));
+                return res.IsValid ? 0 : 1;
+            }
 
             Console.WriteLine($"Project : {doc.Project.Title} ({doc.Project.Id})");
             Console.WriteLine($"Scenes  : {doc.Scenes.Count}, Characters: {doc.Characters.Count}");
@@ -198,7 +212,7 @@ namespace DojinKuroko.Cli
 
                 Usage:
                   kuroko doctor [--json]
-                  kuroko validate <path/to/game.ir.json>
+                  kuroko validate <path/to/game.ir.json> [--pending-json]
                   kuroko export html5 <path/to/game.ir.json> --out <dir> [--web-runtime <dir>]
                   kuroko export unity <path/to/game.ir.json> --out <dir>
                 """);
