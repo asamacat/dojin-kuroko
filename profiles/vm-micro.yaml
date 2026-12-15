@@ -1,36 +1,36 @@
 # Dojin-Kuroko Provider Profile: vm-micro
 # Target: Ultra-low free RAM VMs (< 512 MiB free, no swap), e.g., Meta Muse (muse.ai)
-# Strategy: Core NativeAOT binary (~30 MiB) only. All AI inference delegated to remote HTTP APIs
-#           or lightweight placeholders to guarantee zero OOM kills.
+# Strategy: Core NativeAOT binary (~30 MiB) only. Leverage host-agent built-in generation
+#           ('agent-tool', e.g., Muse native image gen) and pre-installed lightweight CPU CLIs
+#           ('cli-oneshot', e.g., Irodori-CPU / Anima-CPU) without keeping heavy servers resident.
 
 profile: vm-micro
 execution:
-  mode: remote-only
-  max_parallel: 2
+  mode: sequential
+  max_parallel: 1
   memory_budget_mb: 256
   cache_dir: "${KUROKO_CACHE_DIR:-./.kuroko-cache}"
   avoid_tmpfs: true
 
 providers:
   llm:
-    adapter: openai-compat
-    base_url: "${LLM_API_URL:-https://api.openai.com/v1}"
-    api_key_env: "LLM_API_KEY"
-    model: "${LLM_MODEL:-default}"
+    # Delegate scenario/dialogue authoring to the host AI agent itself (Muse / Gemini / Claude)
+    # or point to any OpenAI-compatible remote endpoint:
+    adapter: agent-tool
 
   image:
-    adapter: placeholder
-    # Switch to remote HTTP API (ComfyUI / Forge) when endpoint is available:
-    # adapter: comfyui
-    # base_url: "${COMFYUI_URL}"
+    # Option A (default for Muse.ai): Host AI generates images via its built-in image tool,
+    # then calls MCP `kuroko_register_asset` to attach the saved file to game.ir.json.
+    adapter: agent-tool
+    # Option B: Pre-installed CPU CLI (e.g., Anima-CPU)
+    # adapter: cli-oneshot
+    # command: "${ANIMA_CPU_CMD:-anima-cpu --prompt {prompt} --out {out}}"
 
   tts:
-    adapter: none
-    # Switch to remote Irodori-TTS or lightweight HTTP TTS when available:
-    # adapter: irodori-tts
-    # base_url: "${IRODORI_TTS_URL}"
+    # Pre-installed CPU TTS CLI (e.g., Irodori-CPU) or host-delegated generation:
+    adapter: cli-oneshot
+    command: "${IRODORI_CPU_CMD:-irodori-cpu --speaker {speaker} --text {text} --out {out}}"
 
   music:
     adapter: fluidsynth-midi
-    # Uses LLM-generated ABC/MIDI + lightweight SoundFont (~30 MiB) or remote ACE API:
     soundfont_path: "${SOUNDFONT_PATH:-./assets/gm.sf2}"

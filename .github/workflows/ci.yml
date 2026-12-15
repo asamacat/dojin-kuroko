@@ -49,3 +49,11 @@ jobs:
           dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export unity examples/hello-kuroko/game.ir.json --out dist/unity
           test -f dist/html5/index.html
           test -f dist/unity/kuroko-bundle.json
+
+      - name: Smoke test kuroko-mcp (JSON-RPC 2.0 stdio)
+        run: |
+          printf '%s\n%s\n%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"kuroko_pending_tasks","arguments":{"ir_path":"examples/hello-kuroko/game.ir.json","target_role":"art-worker"}}}' \
+            | dotnet run --project src/DojinKuroko.Server -c Release --no-build -- --root . | grep -q "kuroko_register_asset"

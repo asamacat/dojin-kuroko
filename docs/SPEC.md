@@ -47,14 +47,18 @@ dojin-kuroko/
 
 ## 3. BYOM Provider Interfaces
 
-All providers are configured via `kuroko.providers.yaml` with environment variable interpolation (e.g., `${COMFYUI_URL}`).
+All providers are configured via `kuroko.providers.yaml` with environment variable interpolation (e.g., `${COMFYUI_URL}`). Three execution bindings are supported so both GPU workstations and constrained AI sandboxes work seamlessly:
+
+1. **`http`**: Resident local/remote HTTP APIs (OpenAI-compatible LLM, ComfyUI, Irodori-TTS HTTP, ACE HTTP).
+2. **`cli-oneshot`**: Pre-installed lightweight CPU CLIs (e.g., `irodori-cpu`, `anima-cpu`, `llama-cli`, `sd`, `fluidsynth`) spawned per task and exited immediately to free RAM.
+3. **`agent-tool` (Host-Delegated)**: `dojin-kuroko` emits structured `PendingTask` entries over MCP; the host AI agent (e.g., Muse.ai native image gen, Gemini, Claude) generates the asset using its own built-in tools and registers the output file via `kuroko_register_asset`.
 
 | Interface | Default v1 Adapter | Protocol / Notes |
 |---|---|---|
-| `ILlmProvider` | `OpenAiCompatProvider` | `/v1/chat/completions` (`llama.cpp`, Ollama, vLLM, LM Studio, or cloud APIs) |
-| `IImageProvider` | `ComfyUiProvider` | ComfyUI `/prompt` + `/history` + `/view` workflow template injection (LoRA, seed, expression) |
-| `ITtsProvider` | `IrodoriTtsProvider` | Configurable HTTP endpoint wrapper for Irodori-TTS (speaker ID, emotion, text -> WAV/OGG) |
-| `IMusicProvider` | `AceMusicProvider` | Configurable HTTP endpoint wrapper for ACE / ACE-Step (prompt, tags, duration, loopable -> WAV/OGG) |
+| `ILlmProvider` | `OpenAiCompatProvider` / `agent-tool` | `/v1/chat/completions` (`llama.cpp`, Ollama, vLLM, LM Studio) or host AI |
+| `IImageProvider` | `ComfyUiProvider` / `agent-tool` / `cli-oneshot` | ComfyUI workflow injection, Muse built-in image gen, or `anima-cpu` / `sd.cpp` |
+| `ITtsProvider` | `IrodoriTtsProvider` / `cli-oneshot` | Irodori-TTS HTTP or `irodori-cpu` / `piper` / `kokoro` / VOICEVOX CPU |
+| `IMusicProvider` | `AceMusicProvider` / `fluidsynth-midi` | ACE / ACE-Step HTTP or zero-GPU MIDI+FluidSynth |
 
 ### Post-Processing
 - Audio normalization, silence trimming, and `.wav -> .ogg` conversion delegate to `ffmpeg` (optional external CLI on the VM) so Core stays NativeAOT-compatible and dependency-free.
