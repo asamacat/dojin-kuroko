@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>dojin-kuroko — Local-First BYOM Game Production Pipeline</title>
   <meta name="description" content="Local-first, BYOM game production pipeline (Game IR -> HTML5 / Unity UPM / itch.io) for solo creators and AI agents via CLI, MCP & Skills." />
+  <link rel="icon" type="image/webp" href="./assets/icon.webp" />
+  <meta property="og:title" content="dojin-kuroko" />
+  <meta property="og:description" content="Local-first, BYOM game production pipeline for solo creators and AI agents." />
+  <meta property="og:image" content="https://asamacat.github.io/dojin-kuroko/assets/logo.webp" />
   <style>
     :root {
       --bg: #080a0f;
@@ -67,11 +71,11 @@
       gap: 8px;
     }
 
-    .logo-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 2px;
-      background: var(--accent);
+    .logo-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      object-fit: cover;
     }
 
     .nav-links {
@@ -380,7 +384,7 @@
 <body>
   <nav>
     <div class="container nav-inner">
-      <a href="#" class="logo"><span class="logo-dot"></span>dojin-kuroko</a>
+      <a href="#" class="logo"><img src="./assets/icon.webp" alt="dojin-kuroko" class="logo-icon" />dojin-kuroko</a>
       <div class="nav-links">
         <a href="#demo" data-i18n="nav_demo">Live Stage</a>
         <a href="#features" class="hide-sm" data-i18n="nav_features">Architecture</a>

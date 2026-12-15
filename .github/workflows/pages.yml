@@ -30,8 +30,9 @@ jobs:
 
       - name: Export Landing Page + embedded BYOM Asset-Slot HTML5 stage
         run: |
-          mkdir -p dist/pages
+          mkdir -p dist/pages/assets
           cp site/index.html dist/pages/index.html
+          cp docs/assets/* dist/pages/assets/
           dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 examples/hello-kuroko/game.ir.json --out dist/pages/stage
 
       - name: Setup Pages

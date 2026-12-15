@@ -1,6 +1,6 @@
 <div align="center">
 
-# dojin-kuroko
+<img src="docs/assets/logo.webp" alt="dojin-kuroko — The behind-the-scenes toolkit for creators" width="480" />
 
 **Local-first, BYOM game production pipeline for solo creators and AI agents.**
 
