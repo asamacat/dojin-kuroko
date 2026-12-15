@@ -28,9 +28,11 @@ jobs:
       - name: Build kuroko CLI
         run: dotnet build src/DojinKuroko.Cli/DojinKuroko.Cli.csproj -c Release
 
-      - name: Export clean BYOM Asset-Slot HTML5 stage
+      - name: Export Landing Page + embedded BYOM Asset-Slot HTML5 stage
         run: |
-          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 examples/hello-kuroko/game.ir.json --out dist/pages
+          mkdir -p dist/pages
+          cp site/index.html dist/pages/index.html
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 examples/hello-kuroko/game.ir.json --out dist/pages/stage
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
