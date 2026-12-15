@@ -89,7 +89,10 @@ dojin-kuroko/
 
 ## Try the Zero-Setup Web Demo Right Now
 
-No GPU, no Unity, no build step required — preview the sample `Game IR` immediately in your browser:
+- **Live Browser Demo (GitHub Pages — with generated SVG art, Lo-fi BGM & voice audio)**:  
+  👉 **https://asamacat.github.io/dojin-kuroko/**
+
+Or run locally (no GPU, no Unity, no build step required):
 
 ```bash
 # Serve the repository root (pick any static server)

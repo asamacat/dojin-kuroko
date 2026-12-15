@@ -1,0 +1,54 @@
+name: Deploy Interactive Web Demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build kuroko CLI
+        run: dotnet build src/DojinKuroko.Cli/DojinKuroko.Cli.csproj -c Release
+
+      - name: Generate audiovisual demo assets & export HTML5 bundle
+        run: |
+          cp -r examples/hello-kuroko demo-work
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- generate demo-work/game.ir.json
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 demo-work/game.ir.json --out dist/pages
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-demo
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
