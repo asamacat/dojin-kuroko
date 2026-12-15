@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dojin-Kuroko Web Player</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="stage-wrapper">
+    <div id="stage" role="application" aria-label="Dojin-Kuroko Visual Novel Stage">
+      <!-- Background layer -->
+      <div id="bg-layer" class="layer"></div>
+
+      <!-- Character sprite slots -->
+      <div id="sprite-layer" class="layer">
+        <div id="slot-left" class="sprite-slot" data-slot="left"></div>
+        <div id="slot-center" class="sprite-slot" data-slot="center"></div>
+        <div id="slot-right" class="sprite-slot" data-slot="right"></div>
+      </div>
+
+      <!-- Event CG layer -->
+      <div id="cg-layer" class="layer hidden"></div>
+
+      <!-- Top HUD -->
+      <header id="hud">
+        <span id="project-title">Dojin-Kuroko</span>
+        <div class="hud-actions">
+          <button id="btn-backlog" type="button" title="Backlog">Log</button>
+          <button id="btn-save" type="button" title="Quick Save">Save</button>
+          <button id="btn-load" type="button" title="Quick Load">Load</button>
+          <button id="btn-mute" type="button" title="Toggle Mute">Audio: ON</button>
+        </div>
+      </header>
+
+      <!-- Choices overlay -->
+      <div id="choice-layer" class="overlay hidden">
+        <div id="choice-list"></div>
+      </div>
+
+      <!-- Backlog overlay -->
+      <div id="backlog-layer" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>Backlog</h2>
+            <button id="btn-close-backlog" type="button">Close</button>
+          </div>
+          <div id="backlog-items"></div>
+        </div>
+      </div>
+
+      <!-- Dialogue box -->
+      <section id="dialogue-box" class="hidden">
+        <div id="speaker-name"></div>
+        <div id="dialogue-text"></div>
+        <div id="next-indicator" aria-hidden="true">▼</div>
+      </section>
+
+      <!-- Toast notification -->
+      <div id="toast" class="hidden"></div>
+    </div>
+  </div>
+
+  <script src="player.js"></script>
+</body>
+</html>

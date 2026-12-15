@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dojin-kuroko/dojin-kuroko/schemas/game-ir.schema.json",
+  "title": "Dojin-Kuroko Game IR v1",
+  "description": "Engine-agnostic Intermediate Representation for AI-assisted doujin and indie games.",
+  "type": "object",
+  "required": ["schema_version", "project", "characters", "scenes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "project": {
+      "type": "object",
+      "required": ["id", "title", "default_lang", "entry_scene", "resolution"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-_]{1,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "default_lang": {
+          "type": "string",
+          "default": "ja"
+        },
+        "entry_scene": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolution": {
+          "type": "object",
+          "required": ["width", "height"],
+          "additionalProperties": false,
+          "properties": {
+            "width": { "type": "integer", "minimum": 320, "maximum": 7680 },
+            "height": { "type": "integer", "minimum": 240, "maximum": 4320 }
+          }
+        },
+        "flags": {
+          "type": "object",
+          "description": "Initial game state flags (booleans, numbers, or strings).",
+          "additionalProperties": {
+            "type": ["boolean", "integer", "number", "string"]
+          }
+        }
+      }
+    },
+    "characters": {
+      "type": "object",
+      "description": "Map of character_id -> CharacterDefinition.",
+      "additionalProperties": {
+        "$ref": "#/$defs/CharacterDefinition"
+      }
+    },
+    "assets": {
+      "type": "object",
+      "description": "Resolved asset catalog populated by the build/generation pipeline.",
+      "additionalProperties": false,
+      "properties": {
+        "backgrounds": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/ImageAsset" }
+        },
+        "cgs": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/ImageAsset" }
+        },
+        "bgm": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/AudioAsset" }
+        },
+        "se": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/AudioAsset" }
+        }
+      }
+    },
+    "scenes": {
+      "type": "object",
+      "description": "Map of scene_id -> SceneDefinition.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/SceneDefinition"
+      }
+    }
+  },
+  "$defs": {
+    "CharacterDefinition": {
+      "type": "object",
+      "required": ["display_name"],
+      "additionalProperties": false,
+      "properties": {
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "speech_style": { "type": "string", "maxLength": 500 },
+        "image_profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "base_prompt": { "type": "string" },
+            "negative_prompt": { "type": "string" },
+            "loras": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "weight"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" },
+                  "weight": { "type": "number", "minimum": -2.0, "maximum": 2.0 }
+                }
+              }
+            },
+            "expressions": {
+              "type": "object",
+              "description": "Map of expression_id (e.g., neutral, happy) -> prompt modifier or resolved path.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "prompt_modifier": { "type": "string" },
+                  "seed": { "type": "integer" },
+                  "path": { "type": "string" },
+                  "hash": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "voice_profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": { "type": "string", "default": "irodori-tts" },
+            "speaker_id": { "type": "string" },
+            "default_emotion": { "type": "string", "default": "neutral" },
+            "speed": { "type": "number", "minimum": 0.5, "maximum": 2.0, "default": 1.0 }
+          }
+        }
+      }
+    },
+    "ImageAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prompt": { "type": "string" },
+        "negative_prompt": { "type": "string" },
+        "seed": { "type": "integer" },
+        "path": { "type": "string" },
+        "hash": { "type": "string" }
+      }
+    },
+    "AudioAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string", "default": "ace" },
+        "prompt": { "type": "string" },
+        "duration_sec": { "type": "number", "minimum": 1, "maximum": 600 },
+        "loop": { "type": "boolean", "default": true },
+        "path": { "type": "string" },
+        "hash": { "type": "string" }
+      }
+    },
+    "SceneDefinition": {
+      "type": "object",
+      "required": ["nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "maxLength": 120 },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/SceneNode" }
+        }
+      }
+    },
+    "SceneNode": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "bg" },
+            "asset_id": { "type": "string" },
+            "transition": { "type": "string", "enum": ["none", "fade", "dissolve"], "default": "fade" }
+          },
+          "required": ["type", "asset_id"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "sprite" },
+            "character_id": { "type": "string" },
+            "expression": { "type": "string", "default": "neutral" },
+            "slot": { "type": "string", "enum": ["left", "center", "right"], "default": "center" },
+            "visible": { "type": "boolean", "default": true }
+          },
+          "required": ["type", "character_id"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "cg" },
+            "asset_id": { "type": "string" },
+            "visible": { "type": "boolean", "default": true }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "say" },
+            "character_id": { "type": ["string", "null"] },
+            "text": { "type": "string", "minLength": 1 },
+            "voice": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": true },
+                "emotion": { "type": "string" },
+                "path": { "type": "string" },
+                "hash": { "type": "string" }
+              }
+            }
+          },
+          "required": ["type", "text"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "choice" },
+            "options": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["label", "jump_scene"],
+                "additionalProperties": false,
+                "properties": {
+                  "label": { "type": "string", "minLength": 1 },
+                  "jump_scene": { "type": "string" },
+                  "condition": { "type": "string" }
+                }
+              }
+            }
+          },
+          "required": ["type", "options"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "set_flag" },
+            "key": { "type": "string" },
+            "op": { "type": "string", "enum": ["set", "add", "sub"], "default": "set" },
+            "value": { "type": ["boolean", "integer", "number", "string"] }
+          },
+          "required": ["type", "key", "value"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "jump" },
+            "scene_id": { "type": "string" },
+            "condition": { "type": "string" }
+          },
+          "required": ["type", "scene_id"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "bgm" },
+            "asset_id": { "type": ["string", "null"] },
+            "action": { "type": "string", "enum": ["play", "stop"], "default": "play" },
+            "fade_sec": { "type": "number", "minimum": 0, "maximum": 30, "default": 1.0 }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "se" },
+            "asset_id": { "type": "string" }
+          },
+          "required": ["type", "asset_id"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "wait" },
+            "seconds": { "type": "number", "minimum": 0.1, "maximum": 60 }
+          },
+          "required": ["type", "seconds"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

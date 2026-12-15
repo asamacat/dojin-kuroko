@@ -1,0 +1,127 @@
+# Dojin-Kuroko (`dojin-kuroko`)
+
+> **The backstage stagehand ("Kuroko") for AI-assisted doujin & indie game production.**  
+> Built for the new wave of creators and **AI agents with their own workspaces (Muse.ai, Dots, Gemini, Antigravity, Claude, etc.)** — a lightweight, **BYOM (Bring Your Own Model)** orchestration framework in **C# (.NET / NativeAOT)** that turns structured `Game IR` into playable **Unity (UPM + JSON)** and **HTML5 / itch.io** builds via **CLI, MCP, ACP, and Agent Skills**.
+
+---
+
+## Why `dojin-kuroko`?
+
+In Japanese theater, a **Kuroko (黒子)** works quietly backstage in black so the actors and story shine on stage.  
+`dojin-kuroko` stays lightweight enough to run on a tiny VM or local machine as a single native binary while delegating heavy AI inference to whatever local GPU or remote API endpoints you choose.
+
+### Core Principles
+
+1. **BYOM (Bring Your Own Model) & Clean OSS**
+   - This repository contains **zero model weights, zero adult/NSFW assets, and zero hardcoded NSFW prompts**.
+   - Connect any OpenAI-compatible LLM (`llama.cpp`, Ollama, vLLM, LM Studio), image backend (ComfyUI / Forge), TTS backend (Irodori-TTS / VOICEVOX / Style-Bert-VITS2), or music backend (ACE / ACE-Step, etc.) via HTTP adapters.
+2. **Engine-Agnostic Intermediate Representation (`Game IR`)**
+   - Author characters, dialogue, branching flags, voice lines, CGs, and BGM once in clean YAML/JSON validated by [`schemas/game-ir.schema.json`](schemas/game-ir.schema.json).
+   - Export to multiple engines without rewriting your game.
+3. **C# Shared Schema from Core to Unity**
+   - The core orchestrator and the **Unity UPM Runtime (`unity-runtime/`)** share the exact same C# `Game IR` data models and validation logic — eliminating schema drift and fragile `.unity` / `.meta` generation.
+4. **Agent-Native (MCP / ACP / `SKILL.md`)**
+   - Expose end-to-end game production tools over **MCP (stdio / Streamable HTTP)** and **ACP** (for clients such as `muse.ai`), paired with a ready-to-use [`skills/SKILL.md`](skills/SKILL.md) workflow.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Agent["AI Agent / Client (muse.ai, Claude, Antigravity)\nvia MCP / ACP + skills/SKILL.md"]
+    Core["dojin-kuroko Core (C# .NET NativeAOT)\nLightweight VM Single Binary"]
+
+    subgraph Providers["BYOM Provider Adapters (HTTP / Local or Cloud GPU)"]
+        LLM["LLM (OpenAI-Compat)"]
+        IMG["Image (ComfyUI / Forge)"]
+        TTS["TTS (Irodori-TTS / etc.)"]
+        MUS["Music (ACE / etc.)"]
+    end
+
+    IR["Game IR (YAML / JSON)\n+ Content-Hash Asset Cache"]
+
+    subgraph Exporters["Exporters"]
+        Unity["v1: Unity Exporter\n(UPM Runtime + game.ir.json)"]
+        HTML5["v1: HTML5 / Web Exporter\n(Static Player + itch.io butler)"]
+        V2["v2: RPG Maker MZ (JSON)\n& Ren'Py (.rpy)"]
+    end
+
+    Agent --> Core
+    Core --> Providers
+    Providers --> IR
+    Core --> IR
+    IR --> Exporters
+```
+
+---
+
+## Roadmap
+
+| Version | Target | Status |
+|---|---|---|
+| **v0.1 (Now)** | `SPEC.md`, `game-ir.schema.json`, `SKILL.md`, repository blueprint | In Progress |
+| **v1.0** | C# NativeAOT Core & CLI, BYOM Providers (LLM / ComfyUI / Irodori-TTS / ACE), **Unity Exporter + UPM Runtime**, **HTML5 Exporter + itch.io `butler` deploy**, MCP / ACP Server | Planned |
+| **v2.0** | **RPG Maker MZ (`data/*.json`)** Exporter, **Ren'Py (`.rpy`)** Exporter, Godot (`.tscn`) Exporter | Planned |
+
+---
+
+## Repository Layout
+
+```text
+dojin-kuroko/
+├── docs/
+│   └── SPEC.md                 # Full technical specification
+├── schemas/
+│   └── game-ir.schema.json     # Canonical Game IR v1 JSON Schema
+├── skills/
+│   └── SKILL.md                # Agent Skill for autonomous end-to-end production
+├── src/                        # (v1) C# .NET NativeAOT Core, Providers, Exporters, MCP/ACP Server, CLI
+├── unity-runtime/              # (v1) Unity UPM Package (com.dojin-kuroko.runtime)
+└── web-runtime/                # (v1) Minimal Vanilla JS player for HTML5 / itch.io
+```
+
+---
+
+## Try the Zero-Setup Web Demo Right Now
+
+No GPU, no Unity, no build step required — preview the sample `Game IR` immediately in your browser:
+
+```bash
+# Serve the repository root (pick any static server)
+npx serve .
+# or: python -m http.server 8080
+```
+
+Then open:
+`http://localhost:3000/web-runtime/?ir=../examples/hello-kuroko/game.ir.json`
+
+---
+
+## Quick Concept Flow (CLI / MCP)
+
+```bash
+# 1. Initialize a new project
+kuroko init my-novel --lang ja
+
+# 2. Validate Game IR & check missing assets
+kuroko validate
+
+# 3. Generate missing portraits, CGs, voices (Irodori-TTS), and BGM (ACE) in parallel
+#    (Content-hash cached: editing 1 dialogue line regenerates only that 1 voice file)
+kuroko generate --parallel 4
+
+# 4. Export to Unity (UPM-ready bundle) and HTML5 (instant browser preview)
+kuroko export --target unity --out ./dist/unity
+kuroko export --target html5 --out ./dist/html5
+
+# 5. Push HTML5 preview directly to itch.io via butler
+kuroko deploy itch --dir ./dist/html5 --target yourname/my-novel:html5
+```
+
+---
+
+## License & Compliance Notice
+
+- **Framework License**: MIT License (planned).
+- **Third-Party Models & Platforms**: Users are solely responsible for complying with the licenses of any connected AI models (LLM, image, TTS, music) and the content policies of target distribution platforms (DLsite, FANZA, Steam, itch.io, BOOTH, etc.).

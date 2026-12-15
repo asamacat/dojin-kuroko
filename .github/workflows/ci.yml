@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-schema-and-examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Game IR examples against JSON Schema
+        run: |
+          npx --yes ajv-cli@5 validate \
+            --spec=draft2020 \
+            -s schemas/game-ir.schema.json \
+            -d "examples/**/game.ir.json"
+
+      - name: Syntax check web-runtime JS
+        run: node --check web-runtime/player.js

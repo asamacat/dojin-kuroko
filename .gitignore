@@ -1,0 +1,33 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+*.cache
+artifacts/
+
+# Unity (when testing unity-runtime inside a host project)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+
+# Dojin-Kuroko generated outputs & local secrets
+dist/
+.kuroko-cache/
+kuroko.providers.local.yaml
+.env
+.env.*
+!.env.example

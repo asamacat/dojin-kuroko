@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.0",
+  "project": {
+    "id": "hello-kuroko",
+    "title": "Hello, Dojin-Kuroko! (Interactive Demo)",
+    "default_lang": "ja",
+    "entry_scene": "intro",
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "flags": {
+      "curiosity": 0,
+      "chose_unity": false
+    }
+  },
+  "characters": {
+    "kuroko": {
+      "display_name": "クロコ",
+      "name_color": "#8cb4ff",
+      "speech_style": "礼儀正しく頼もしい裏方気質。少しだけお茶目。",
+      "image_profile": {
+        "base_prompt": "anime style, backstage stagehand girl in sleek black hoodie, warm smile, clean lineart",
+        "negative_prompt": "lowres, blurry, extra fingers",
+        "expressions": {
+          "neutral": { "prompt_modifier": "calm expression" },
+          "happy": { "prompt_modifier": "bright cheerful smile" },
+          "thinking": { "prompt_modifier": "hand on chin, thoughtful look" }
+        }
+      },
+      "voice_profile": {
+        "provider": "irodori-tts",
+        "speaker_id": "kuroko_default",
+        "default_emotion": "neutral",
+        "speed": 1.0
+      }
+    }
+  },
+  "assets": {
+    "backgrounds": {
+      "atelier_night": {
+        "prompt": "cozy indie game studio desk at night, dual monitors, warm desk lamp, anime background"
+      },
+      "stage_spotlight": {
+        "prompt": "theater stage with soft blue spotlight, dramatic atmosphere, anime background"
+      }
+    },
+    "bgm": {
+      "theme_atelier": {
+        "provider": "ace",
+        "prompt": "lo-fi chill synth piano, cozy night coding vibe, seamless loop",
+        "duration_sec": 60,
+        "loop": true
+      }
+    }
+  },
+  "scenes": {
+    "intro": {
+      "title": "プロローグ：裏方クロコ登場",
+      "nodes": [
+        { "type": "bg", "asset_id": "atelier_night", "transition": "fade" },
+        { "type": "bgm", "asset_id": "theme_atelier", "action": "play" },
+        { "type": "sprite", "character_id": "kuroko", "expression": "happy", "slot": "center", "visible": true },
+        {
+          "type": "say",
+          "character_id": "kuroko",
+          "text": "ようこそ！わたしは『dojin-kuroko』の裏方、クロコです。"
+        },
+        {
+          "type": "say",
+          "character_id": "kuroko",
+          "text": "今あなたが動かしているこの画面は、画像や音声をまだ1枚も生成していなくても、Game IR（JSON）だけで即座に動いています。"
+        },
+        { "type": "sprite", "character_id": "kuroko", "expression": "thinking", "slot": "center" },
+        {
+          "type": "say",
+          "character_id": "kuroko",
+          "text": "プロバイダー（ComfyUI / Irodori-TTS / ACE）を繋げば、プレースホルダーがそのまま本番の立ち絵・ボイス・BGMに差し替わりますよ。どちらから試しますか？"
+        },
+        {
+          "type": "choice",
+          "options": [
+            { "label": "Unity（UPMランタイム）でリッチに作り込む", "jump_scene": "route_unity" },
+            { "label": "HTML5でそのまま itch.io に自動公開する", "jump_scene": "route_itch" }
+          ]
+        }
+      ]
+    },
+    "route_unity": {
+      "title": "Unityルート",
+      "nodes": [
+        { "type": "set_flag", "key": "chose_unity", "op": "set", "value": true },
+        { "type": "set_flag", "key": "curiosity", "op": "add", "value": 1 },
+        { "type": "bg", "asset_id": "stage_spotlight", "transition": "fade" },
+        { "type": "sprite", "character_id": "kuroko", "expression": "happy", "slot": "center" },
+        {
+          "type": "say",
+          "character_id": "kuroko",
+          "text": "いいですね！同じ game.ir.json を Unity の UPM ランタイムに読み込むだけで、C# 側と型ズレゼロで動きます。"
+        },
+        { "type": "jump", "scene_id": "ending" }
+      ]
+    },
+    "route_itch": {
+      "title": "itch.ioルート",
+      "nodes": [
+        { "type": "set_flag", "key": "curiosity", "op": "add", "value": 1 },
+        { "type": "bg", "asset_id": "stage_spotlight", "transition": "fade" },
+        { "type": "sprite", "character_id": "kuroko", "expression": "happy", "slot": "center" },
+        {
+          "type": "say",
+          "character_id": "kuroko",
+          "text": "最速ルートですね！kuroko export --target html5 のあと、butler 連携でそのまま itch.io のブラウザ版として公開できます。"
+        },
+        { "type": "jump", "scene_id": "ending" }
+      ]
+    },
+    "ending": {
+      "title": "エンディング",
+      "nodes": [
+        { "type": "sprite", "character_id": "kuroko", "expression": "neutral", "slot": "center" },
+        {
+          "type": "say",
+          "character_id": "kuroko",
+          "text": "右上の Log / Save / Load ももう動いています。さあ、あなたの世界観を形にしていきましょう！"
+        }
+      ]
+    }
+  }
+}
