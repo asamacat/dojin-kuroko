@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dojin-Kuroko Web Player</title>
+  <title>Dojin-Kuroko Stage — Live Asset Slot Preview</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -22,15 +22,18 @@
       <!-- Event CG layer -->
       <div id="cg-layer" class="layer hidden"></div>
 
-      <!-- Title Screen Overlay (also unlocks browser audio autoplay cleanly) -->
+      <!-- Title Screen Overlay -->
       <div id="title-screen" class="overlay">
         <div class="title-card">
-          <div class="title-badge">POWERED BY DOJIN-KUROKO</div>
+          <div class="title-badge">DOJIN-KUROKO · BYOM ASSET STAGE</div>
           <h1 id="title-heading">Loading...</h1>
+          <p class="title-sub">
+            Drop your own AI-generated images (PNG/WebP), voices (Irodori-TTS), and BGM (ACE) into any slot to preview live — zero install required.
+          </p>
           <div class="title-buttons">
-            <button id="btn-start-new" type="button" class="primary-btn">New Game</button>
+            <button id="btn-start-new" type="button" class="primary-btn">Enter Stage</button>
             <button id="btn-start-continue" type="button" class="secondary-btn hidden">Continue</button>
-            <a href="./card/" class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 Card Battle</a>
+            <button id="btn-title-assets" type="button" class="secondary-btn">Asset Slots</button>
           </div>
         </div>
       </div>
@@ -42,11 +45,12 @@
           <div id="stats-bar" aria-label="Game Status"></div>
         </div>
         <div class="hud-actions">
-          <button id="btn-auto" type="button" title="Toggle Auto-Play">Auto: OFF</button>
+          <button id="btn-assets" type="button" class="accent-btn" title="Mount local images, voices & BGM">Assets</button>
+          <button id="btn-auto" type="button" title="Toggle Auto-Play">Auto</button>
           <button id="btn-backlog" type="button" title="Backlog">Log</button>
           <button id="btn-save" type="button" title="Quick Save">Save</button>
           <button id="btn-load" type="button" title="Quick Load">Load</button>
-          <button id="btn-settings" type="button" title="Audio & Text Settings">Settings</button>
+          <button id="btn-settings" type="button" title="Audio & Text Settings">Audio</button>
         </div>
       </header>
 
@@ -54,6 +58,18 @@
       <div id="choice-layer" class="overlay hidden">
         <div id="choice-list"></div>
       </div>
+
+      <!-- Asset Slot Drawer (Live Local File Mount for Images / Voice / BGM) -->
+      <aside id="asset-drawer" class="drawer hidden" aria-label="Asset Slot Inspector">
+        <div class="modal-header">
+          <div>
+            <h2>Asset Slots (BYOM Live Mount)</h2>
+            <p class="drawer-hint">Select or drag-and-drop local PNG / WebP / WAV / OGG / MP3 files to preview them immediately on stage.</p>
+          </div>
+          <button id="btn-close-assets" type="button">Close</button>
+        </div>
+        <div id="asset-slot-list"></div>
+      </aside>
 
       <!-- Backlog overlay -->
       <div id="backlog-layer" class="overlay hidden">
@@ -66,17 +82,17 @@
         </div>
       </div>
 
-      <!-- Settings overlay (Audio volumes & text speed) -->
+      <!-- Settings overlay -->
       <div id="settings-layer" class="overlay hidden">
         <div class="modal-card settings-card">
           <div class="modal-header">
-            <h2>Settings</h2>
+            <h2>Audio &amp; Text</h2>
             <button id="btn-close-settings" type="button">Close</button>
           </div>
           <div class="settings-body">
             <label class="setting-row">
               <span>BGM Volume</span>
-              <input id="vol-bgm" type="range" min="0" max="1" step="0.05" value="0.55" />
+              <input id="vol-bgm" type="range" min="0" max="1" step="0.05" value="0.60" />
             </label>
             <label class="setting-row">
               <span>Voice Volume</span>
@@ -88,7 +104,7 @@
             </label>
             <label class="setting-row">
               <span>Text Speed (ms/char)</span>
-              <input id="text-speed" type="range" min="0" max="60" step="5" value="22" />
+              <input id="text-speed" type="range" min="0" max="50" step="5" value="18" />
             </label>
           </div>
         </div>
@@ -96,7 +112,10 @@
 
       <!-- Dialogue box -->
       <section id="dialogue-box" class="hidden">
-        <div id="speaker-name"></div>
+        <div class="dialogue-meta">
+          <div id="speaker-name"></div>
+          <div id="media-status"></div>
+        </div>
         <div id="dialogue-text"></div>
         <div id="next-indicator" aria-hidden="true">▼</div>
       </section>

@@ -87,12 +87,11 @@ dojin-kuroko/
 
 ---
 
-## Try the Zero-Setup Web Demos Right Now
+## Try the Live Asset-Slot Stage Right Now
 
-- **📖 Visual Novel + SLG-HUD Demo (SVG art, Lo-fi BGM & voice audio)**:  
-  👉 **https://asamacat.github.io/dojin-kuroko/**
-- **🃏 Card Battler / Deckbuilder Demo (Multi-Genre Runtime + Web Audio SFX)**:  
-  👉 **https://asamacat.github.io/dojin-kuroko/card/**
+- **Live BYOM Stage Preview (GitHub Pages)**:  
+  👉 **https://asamacat.github.io/dojin-kuroko/**  
+  Open **Assets** (top-right) and drag-and-drop your own local AI images (`PNG` / `WebP`), voices (`WAV` / `OGG` / `MP3` from Irodori-TTS, etc.), and BGM (`ACE`, etc.) into any slot to preview them live in the browser — zero install required.
 
 Or run locally (no GPU, no Unity, no build step required):
 

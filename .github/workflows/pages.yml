@@ -28,14 +28,9 @@ jobs:
       - name: Build kuroko CLI
         run: dotnet build src/DojinKuroko.Cli/DojinKuroko.Cli.csproj -c Release
 
-      - name: Generate audiovisual demo assets & export HTML5 bundle
+      - name: Export clean BYOM Asset-Slot HTML5 stage
         run: |
-          cp -r examples/hello-kuroko demo-work
-          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- generate demo-work/game.ir.json
-          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 demo-work/game.ir.json --out dist/pages
-          mkdir -p dist/pages/card
-          cp web-runtime/card/* dist/pages/card/
-          cp examples/kuroko-cards/card.ir.json dist/pages/card/card.ir.json
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 examples/hello-kuroko/game.ir.json --out dist/pages
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

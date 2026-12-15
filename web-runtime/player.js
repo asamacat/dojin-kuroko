@@ -1,8 +1,8 @@
 /**
- * Dojin-Kuroko Web Runtime (v0.2)
- * Zero-dependency HTML5 / itch.io player for Game IR v1 JSON.
- * Features: Title screen, typewriter text, speaker highlight, audio sliders,
- * Auto-play, SLG status HUD chips, quick save/load, backlog.
+ * Dojin-Kuroko Web Runtime (v0.3)
+ * Studio-grade BYOM Stage Player for Game IR v1 JSON.
+ * Supports live local file drop-in (PNG/WebP/JPG/WAV/OGG/MP3) for every
+ * Background, Character Sprite, CG, BGM, and Voice slot with zero install.
  */
 (function () {
   "use strict";
@@ -24,15 +24,21 @@
     titleHeading: document.getElementById("title-heading"),
     btnStartNew: document.getElementById("btn-start-new"),
     btnStartContinue: document.getElementById("btn-start-continue"),
+    btnTitleAssets: document.getElementById("btn-title-assets"),
     hud: document.getElementById("hud"),
     projectTitle: document.getElementById("project-title"),
     statsBar: document.getElementById("stats-bar"),
     dialogueBox: document.getElementById("dialogue-box"),
     speakerName: document.getElementById("speaker-name"),
+    mediaStatus: document.getElementById("media-status"),
     dialogueText: document.getElementById("dialogue-text"),
     nextIndicator: document.getElementById("next-indicator"),
     choiceLayer: document.getElementById("choice-layer"),
     choiceList: document.getElementById("choice-list"),
+    assetDrawer: document.getElementById("asset-drawer"),
+    assetSlotList: document.getElementById("asset-slot-list"),
+    btnAssets: document.getElementById("btn-assets"),
+    btnCloseAssets: document.getElementById("btn-close-assets"),
     backlogLayer: document.getElementById("backlog-layer"),
     backlogItems: document.getElementById("backlog-items"),
     settingsLayer: document.getElementById("settings-layer"),
@@ -51,6 +57,9 @@
   };
 
   let ir = null;
+  // Runtime mounted blob URLs (asset_ref -> { url, fileName })
+  const mountedOverrides = new Map();
+
   let state = {
     sceneId: null,
     nodeIndex: 0,
@@ -66,13 +75,10 @@
   let waitingForChoice = false;
   let autoPlay = false;
   let autoTimer = null;
-
-  // Typewriter state
   let typingTimer = null;
   let fullDialogueText = "";
   let isTyping = false;
 
-  // Audio elements
   const bgmAudio = new Audio();
   const voiceAudio = new Audio();
   const seAudio = new Audio();
@@ -81,19 +87,134 @@
   voiceAudio.volume = parseFloat(el.volVoice.value);
   seAudio.volume = parseFloat(el.volSe.value);
 
-  function resolvePath(assetPath) {
-    if (!assetPath) return null;
-    if (/^(https?:)?\/\//.test(assetPath) || assetPath.startsWith("data:")) {
-      return assetPath;
-    }
-    return baseDir + assetPath.replace(/^\.\//, "");
+  function resolveUrl(assetRef, irPath) {
+    const override = mountedOverrides.get(assetRef);
+    if (override) return override.url;
+    if (!irPath) return null;
+    if (/^(https?:|blob:|data:)/.test(irPath)) return irPath;
+    return baseDir + irPath.replace(/^\.\//, "");
   }
 
   function showToast(message) {
     el.toast.textContent = message;
     el.toast.classList.remove("hidden");
     clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.toast.classList.add("hidden"), 1800);
+    showToast._timer = setTimeout(() => el.toast.classList.add("hidden"), 2000);
+  }
+
+  function collectAssetSlots() {
+    const slots = [];
+    if (!ir) return slots;
+
+    for (const [id, bg] of Object.entries(ir.assets?.backgrounds || {})) {
+      slots.push({
+        ref: `assets.backgrounds.${id}`,
+        kind: "BG (Image)",
+        accept: "image/*",
+        prompt: bg.prompt || "",
+        irPath: bg.path || null,
+      });
+    }
+    for (const [charId, ch] of Object.entries(ir.characters || {})) {
+      for (const [exprId, ex] of Object.entries(ch.image_profile?.expressions || {})) {
+        slots.push({
+          ref: `characters.${charId}.expressions.${exprId}`,
+          kind: "Sprite (PNG/WebP)",
+          accept: "image/*",
+          prompt: [ch.image_profile?.base_prompt, ex.prompt_modifier].filter(Boolean).join(", "),
+          irPath: ex.path || null,
+        });
+      }
+    }
+    for (const [id, bgm] of Object.entries(ir.assets?.bgm || {})) {
+      slots.push({
+        ref: `assets.bgm.${id}`,
+        kind: "BGM (Audio)",
+        accept: "audio/*",
+        prompt: bgm.prompt || "",
+        irPath: bgm.path || null,
+      });
+    }
+    for (const [sceneId, scene] of Object.entries(ir.scenes || {})) {
+      (scene.nodes || []).forEach((node, idx) => {
+        if (node.type === "say" && node.character_id && node.voice?.enabled !== false) {
+          slots.push({
+            ref: `scenes.${sceneId}.nodes[${idx}].voice`,
+            kind: "Voice (Audio)",
+            accept: "audio/*",
+            prompt: node.text,
+            irPath: node.voice?.path || null,
+          });
+        }
+      });
+    }
+    return slots;
+  }
+
+  function mountFile(assetRef, file) {
+    const prev = mountedOverrides.get(assetRef);
+    if (prev) URL.revokeObjectURL(prev.url);
+    const url = URL.createObjectURL(file);
+    mountedOverrides.set(assetRef, { url, fileName: file.name });
+
+    showToast(`Mounted ${file.name} -> ${assetRef}`);
+    renderAssetDrawer();
+
+    // Immediately refresh visible stage elements
+    if (state.bg && assetRef === `assets.backgrounds.${state.bg}`) renderBackground(state.bg);
+    if (assetRef.startsWith("characters.")) renderSprites();
+    if (state.bgm && assetRef === `assets.bgm.${state.bgm}`) playBgm(state.bgm, "play");
+    if (assetRef.endsWith(".voice")) playVoice(assetRef, null);
+  }
+
+  function renderAssetDrawer() {
+    el.assetSlotList.innerHTML = "";
+    const slots = collectAssetSlots();
+
+    for (const slot of slots) {
+      const card = document.createElement("div");
+      card.className = "slot-item";
+
+      const override = mountedOverrides.get(slot.ref);
+      const isMounted = Boolean(override || slot.irPath);
+      const stateLabel = override ? `Mounted: ${override.fileName}` : (slot.irPath ? `Linked: ${slot.irPath}` : "Empty Slot");
+
+      const inputId = `file-${slot.ref.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      card.innerHTML = `
+        <div class="slot-item-head">
+          <span class="slot-tag"></span>
+          <span class="slot-ref"></span>
+        </div>
+        <div class="slot-prompt"></div>
+        <div class="slot-controls">
+          <span class="slot-state ${isMounted ? "mounted" : ""}"></span>
+          <label class="file-btn" for="${inputId}">Drop or Choose File</label>
+          <input id="${inputId}" type="file" accept="${slot.accept}" />
+        </div>
+      `;
+
+      card.querySelector(".slot-tag").textContent = slot.kind;
+      card.querySelector(".slot-ref").textContent = slot.ref;
+      card.querySelector(".slot-ref").title = slot.ref;
+      card.querySelector(".slot-prompt").textContent = slot.prompt || "(No prompt metadata)";
+      card.querySelector(".slot-state").textContent = stateLabel;
+
+      const fileInput = card.querySelector("input[type='file']");
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files?.[0]) mountFile(slot.ref, fileInput.files[0]);
+      });
+
+      card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("dragover"); });
+      card.addEventListener("dragleave", () => card.classList.remove("dragover"));
+      card.addEventListener("drop", (e) => {
+        e.preventDefault();
+        card.classList.remove("dragover");
+        const f = e.dataTransfer?.files?.[0];
+        if (f) mountFile(slot.ref, f);
+      });
+
+      el.assetSlotList.appendChild(card);
+    }
   }
 
   function renderStatsBar() {
@@ -134,22 +255,23 @@
 
   function renderBackground(assetId) {
     state.bg = assetId;
+    const ref = `assets.backgrounds.${assetId}`;
     el.bgLayer.classList.add("fading");
     setTimeout(() => {
       el.bgLayer.innerHTML = "";
       const asset = ir.assets?.backgrounds?.[assetId];
-      const url = resolvePath(asset?.path);
+      const url = resolveUrl(ref, asset?.path);
       if (url) {
         el.bgLayer.style.backgroundImage = `url("${url}")`;
       } else {
         el.bgLayer.style.backgroundImage = "none";
-        const ph = document.createElement("div");
-        ph.className = "bg-placeholder";
-        ph.textContent = `[BG Placeholder: ${assetId}${asset?.prompt ? " — " + asset.prompt : ""}]`;
-        el.bgLayer.appendChild(ph);
+        const frame = document.createElement("div");
+        frame.className = "bg-slot-frame";
+        frame.innerHTML = `<strong>BG SLOT</strong> · ${ref}<br/>Open <strong>Assets</strong> (top right) to mount your own 1920x1080 image.`;
+        el.bgLayer.appendChild(frame);
       }
       el.bgLayer.classList.remove("fading");
-    }, 120);
+    }, 100);
   }
 
   function renderSprites(activeSpeakerId = null) {
@@ -168,7 +290,8 @@
 
       const charDef = ir.characters?.[info.characterId];
       const exprDef = charDef?.image_profile?.expressions?.[info.expression];
-      const url = resolvePath(exprDef?.path);
+      const ref = `characters.${info.characterId}.expressions.${info.expression}`;
+      const url = resolveUrl(ref, exprDef?.path);
 
       if (url) {
         const img = document.createElement("img");
@@ -176,17 +299,16 @@
         img.alt = `${charDef?.display_name || info.characterId} (${info.expression})`;
         container.appendChild(img);
       } else {
-        const ph = document.createElement("div");
-        ph.className = "sprite-placeholder";
-        const nameColor = charDef?.name_color || "#7c9cff";
-        ph.style.borderColor = nameColor;
-        ph.innerHTML = `
-          <div class="char-badge" style="color:${nameColor}"></div>
-          <div class="expr-badge"></div>
+        const frame = document.createElement("div");
+        frame.className = "sprite-slot-frame";
+        frame.innerHTML = `
+          <div class="slot-kind">SPRITE SLOT · ${slotKey.toUpperCase()}</div>
+          <div class="slot-name"></div>
+          <div class="slot-meta"></div>
         `;
-        ph.querySelector(".char-badge").textContent = charDef?.display_name || info.characterId;
-        ph.querySelector(".expr-badge").textContent = info.expression;
-        container.appendChild(ph);
+        frame.querySelector(".slot-name").textContent = `${charDef?.display_name || info.characterId} (${info.expression})`;
+        frame.querySelector(".slot-meta").textContent = ref;
+        container.appendChild(frame);
       }
     }
   }
@@ -199,19 +321,15 @@
       return;
     }
     state.cg = assetId;
+    const ref = `assets.cgs.${assetId}`;
     const asset = ir.assets?.cgs?.[assetId];
-    const url = resolvePath(asset?.path);
+    const url = resolveUrl(ref, asset?.path);
     el.cgLayer.innerHTML = "";
     if (url) {
       const img = document.createElement("img");
       img.src = url;
       img.alt = assetId;
       el.cgLayer.appendChild(img);
-    } else {
-      const ph = document.createElement("div");
-      ph.className = "bg-placeholder";
-      ph.textContent = `[CG Placeholder: ${assetId}${asset?.prompt ? " — " + asset.prompt : ""}]`;
-      el.cgLayer.appendChild(ph);
     }
     el.cgLayer.classList.remove("hidden");
   }
@@ -224,25 +342,28 @@
       return;
     }
     state.bgm = assetId;
+    const ref = `assets.bgm.${assetId}`;
     const asset = ir.assets?.bgm?.[assetId];
-    const url = resolvePath(asset?.path);
+    const url = resolveUrl(ref, asset?.path);
     if (!url) return;
     bgmAudio.src = url;
     bgmAudio.loop = asset?.loop !== false;
     bgmAudio.play().catch(() => {});
   }
 
-  function playVoice(path) {
+  function playVoice(voiceRef, irPath) {
     voiceAudio.pause();
-    const url = resolvePath(path);
-    if (!url) return;
+    const url = resolveUrl(voiceRef, irPath);
+    if (!url) return false;
     voiceAudio.src = url;
     voiceAudio.play().catch(() => {});
+    return true;
   }
 
   function playSe(assetId) {
+    const ref = `assets.se.${assetId}`;
     const asset = ir.assets?.se?.[assetId];
-    const url = resolvePath(asset?.path);
+    const url = resolveUrl(ref, asset?.path);
     if (!url) return;
     seAudio.src = url;
     seAudio.play().catch(() => {});
@@ -282,9 +403,7 @@
     typingTimer = setInterval(() => {
       idx += 1;
       el.dialogueText.textContent = chars.slice(0, idx).join("");
-      if (idx >= chars.length) {
-        finishTypewriter();
-      }
+      if (idx >= chars.length) finishTypewriter();
     }, speed);
   }
 
@@ -299,24 +418,21 @@
   function step() {
     clearTimeout(autoTimer);
     const scene = ir.scenes?.[state.sceneId];
-    if (!scene) {
-      el.dialogueBox.classList.remove("hidden");
-      el.speakerName.textContent = "System";
-      el.dialogueText.textContent = `Scene "${state.sceneId}" not found.`;
-      return;
-    }
+    if (!scene) return;
 
     if (state.nodeIndex >= scene.nodes.length) {
       el.dialogueBox.classList.remove("hidden");
       el.speakerName.textContent = "FIN";
-      el.speakerName.style.color = "#7c9cff";
+      el.speakerName.style.color = "#6c8cff";
+      el.mediaStatus.textContent = "";
       startTypewriter("— End of Scenario — (Click to return to Title)");
       waitingForClick = true;
       step._finished = true;
       return;
     }
 
-    const node = scene.nodes[state.nodeIndex];
+    const currentIndex = state.nodeIndex;
+    const node = scene.nodes[currentIndex];
     state.nodeIndex += 1;
 
     switch (node.type) {
@@ -327,14 +443,9 @@
 
       case "sprite": {
         const slot = node.slot || "center";
-        if (node.visible === false) {
-          state.sprites[slot] = null;
-        } else {
-          state.sprites[slot] = {
-            characterId: node.character_id,
-            expression: node.expression || "neutral",
-          };
-        }
+        state.sprites[slot] = node.visible === false
+          ? null
+          : { characterId: node.character_id, expression: node.expression || "neutral" };
         renderSprites();
         step();
         break;
@@ -382,7 +493,7 @@
         const charDef = node.character_id ? ir.characters?.[node.character_id] : null;
         const speaker = charDef?.display_name || "";
         el.speakerName.textContent = speaker;
-        el.speakerName.style.color = charDef?.name_color || "#7c9cff";
+        el.speakerName.style.color = charDef?.name_color || "#6c8cff";
         el.dialogueBox.classList.remove("hidden");
 
         renderSprites(node.character_id || null);
@@ -390,9 +501,10 @@
         state.backlog.push({ speaker: speaker || "Narration", text: node.text });
         if (state.backlog.length > 100) state.backlog.shift();
 
-        if (node.voice?.enabled !== false && node.voice?.path) {
-          playVoice(node.voice.path);
-        }
+        const voiceRef = `scenes.${state.sceneId}.nodes[${currentIndex}].voice`;
+        const played = node.voice?.enabled !== false && playVoice(voiceRef, node.voice?.path);
+        const bgmBound = state.bgm && Boolean(resolveUrl(`assets.bgm.${state.bgm}`, ir.assets?.bgm?.[state.bgm]?.path));
+        el.mediaStatus.textContent = `Voice: ${played ? "ON" : "Slot"} · BGM: ${bgmBound ? "ON" : "Slot"}`;
 
         waitingForClick = true;
         startTypewriter(node.text);
@@ -434,12 +546,7 @@
     el.hud.classList.add("hidden");
     el.dialogueBox.classList.add("hidden");
     el.titleScreen.classList.remove("hidden");
-
-    if (localStorage.getItem(saveKey())) {
-      el.btnStartContinue.classList.remove("hidden");
-    } else {
-      el.btnStartContinue.classList.add("hidden");
-    }
+    el.btnStartContinue.classList.toggle("hidden", !localStorage.getItem(saveKey()));
   }
 
   function startFromBeginning() {
@@ -512,31 +619,28 @@
     el.backlogItems.scrollTop = el.backlogItems.scrollHeight;
   }
 
-  function hasOpenModal() {
+  function openAssetDrawer() {
+    renderAssetDrawer();
+    el.assetDrawer.classList.remove("hidden");
+  }
+
+  function hasOpenOverlay() {
     return !el.titleScreen.classList.contains("hidden") ||
       !el.backlogLayer.classList.contains("hidden") ||
-      !el.settingsLayer.classList.contains("hidden");
+      !el.settingsLayer.classList.contains("hidden") ||
+      !el.assetDrawer.classList.contains("hidden");
   }
 
   el.stage.addEventListener("click", () => {
-    if (waitingForChoice || hasOpenModal()) return;
-    if (isTyping) {
-      finishTypewriter();
-      return;
-    }
-    if (step._finished) {
-      showTitleScreen();
-      return;
-    }
-    if (waitingForClick) {
-      waitingForClick = false;
-      step();
-    }
+    if (waitingForChoice || hasOpenOverlay()) return;
+    if (isTyping) { finishTypewriter(); return; }
+    if (step._finished) { showTitleScreen(); return; }
+    if (waitingForClick) { waitingForClick = false; step(); }
   });
 
   document.addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") {
-      if (hasOpenModal()) return;
+      if (hasOpenOverlay()) return;
       e.preventDefault();
       el.stage.click();
     }
@@ -544,10 +648,14 @@
 
   el.btnStartNew.addEventListener("click", (e) => { e.stopPropagation(); startFromBeginning(); });
   el.btnStartContinue.addEventListener("click", (e) => { e.stopPropagation(); loadGame(); });
+  el.btnTitleAssets.addEventListener("click", (e) => { e.stopPropagation(); openAssetDrawer(); });
+  el.btnAssets.addEventListener("click", (e) => { e.stopPropagation(); openAssetDrawer(); });
+  el.btnCloseAssets.addEventListener("click", (e) => { e.stopPropagation(); el.assetDrawer.classList.add("hidden"); });
+  el.assetDrawer.addEventListener("click", (e) => e.stopPropagation());
+
   el.btnAuto.addEventListener("click", (e) => {
     e.stopPropagation();
     autoPlay = !autoPlay;
-    el.btnAuto.textContent = autoPlay ? "Auto: ON" : "Auto: OFF";
     el.btnAuto.classList.toggle("active", autoPlay);
     if (autoPlay && !isTyping) scheduleAutoAdvance();
     else clearTimeout(autoTimer);
@@ -579,6 +687,6 @@
       el.titleScreen.classList.add("hidden");
       el.dialogueBox.classList.remove("hidden");
       el.speakerName.textContent = "Load Error";
-      el.dialogueText.textContent = `Could not load ${irUrl}: ${err.message}\n(Hint: serve with 'npx serve .' or 'python -m http.server')`;
+      el.dialogueText.textContent = `Could not load ${irUrl}: ${err.message}`;
     });
 })();
