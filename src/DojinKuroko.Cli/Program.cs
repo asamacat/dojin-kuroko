@@ -1,0 +1,207 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using DojinKuroko.Core.Diagnostics;
+using DojinKuroko.Core.Exporters;
+using DojinKuroko.Core.Models;
+using DojinKuroko.Core.Validation;
+
+namespace DojinKuroko.Cli
+{
+    internal static class Program
+    {
+        private const string Version = "0.1.0";
+
+        public static int Main(string[] args)
+        {
+            if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+            {
+                PrintHelp();
+                return 0;
+            }
+
+            if (args[0] is "-v" or "--version")
+            {
+                Console.WriteLine($"kuroko {Version}");
+                return 0;
+            }
+
+            try
+            {
+                return args[0] switch
+                {
+                    "doctor" => RunDoctor(args),
+                    "validate" => RunValidate(args),
+                    "export" => RunExport(args),
+                    _ => UnknownCommand(args[0]),
+                };
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[error] {ex.Message}");
+                return 1;
+            }
+        }
+
+        private static int RunDoctor(string[] args)
+        {
+            bool asJson = Array.Exists(args, a => a == "--json");
+            var report = EnvironmentDoctor.Inspect(Directory.GetCurrentDirectory());
+
+            if (asJson)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(report, GameIrJsonContext.Default.DoctorReport));
+                return 0;
+            }
+
+            Console.WriteLine("=== Dojin-Kuroko Environment Doctor ===");
+            Console.WriteLine($"OS                 : {report.Os}");
+            Console.WriteLine($"CPU Cores          : {report.CpuCores}");
+            Console.WriteLine($"RAM (Avail / Total): {report.AvailableRamMb} MiB / {report.TotalRamMb} MiB");
+            Console.WriteLine($"Swap Total         : {report.SwapTotalMb} MiB");
+            Console.WriteLine($"WorkDir Free Disk  : {report.WorkDirFreeMb} MiB (tmpfs: {report.WorkDirIsTmpfs})");
+            Console.WriteLine($"Recommended Profile: {report.RecommendedProfile} (profiles/{report.RecommendedProfile}.yaml)");
+
+            if (report.Warnings.Count > 0)
+            {
+                Console.WriteLine("\nWarnings:");
+                foreach (var w in report.Warnings)
+                    Console.WriteLine($"  - {w}");
+            }
+
+            return 0;
+        }
+
+        private static int RunValidate(string[] args)
+        {
+            if (args.Length < 2)
+            {
+                Console.Error.WriteLine("Usage: kuroko validate <path/to/game.ir.json>");
+                return 1;
+            }
+
+            var path = args[1];
+            var doc = LoadIr(path);
+            var res = GameIrValidator.Validate(doc);
+
+            Console.WriteLine($"Project : {doc.Project.Title} ({doc.Project.Id})");
+            Console.WriteLine($"Scenes  : {doc.Scenes.Count}, Characters: {doc.Characters.Count}");
+            Console.WriteLine($"Pending : {res.PendingAssets.Count} ungenerated asset(s)");
+
+            foreach (var p in res.PendingAssets)
+                Console.WriteLine($"  [pending] {p}");
+
+            foreach (var w in res.Warnings)
+                Console.WriteLine($"  [warn]    {w}");
+
+            foreach (var e in res.Errors)
+                Console.Error.WriteLine($"  [error]   {e}");
+
+            if (res.IsValid)
+            {
+                Console.WriteLine("Validation PASSED.");
+                return 0;
+            }
+
+            Console.Error.WriteLine($"Validation FAILED with {res.Errors.Count} error(s).");
+            return 1;
+        }
+
+        private static int RunExport(string[] args)
+        {
+            if (args.Length < 3)
+            {
+                Console.Error.WriteLine("Usage: kuroko export <html5|unity> <path/to/game.ir.json> --out <dir> [--web-runtime <dir>]");
+                return 1;
+            }
+
+            var target = args[1].ToLowerInvariant();
+            var irPath = args[2];
+            var outDir = GetOption(args, "--out") ?? Path.Combine("dist", target);
+
+            var doc = LoadIr(irPath);
+            var validation = GameIrValidator.Validate(doc);
+            if (!validation.IsValid)
+            {
+                foreach (var e in validation.Errors)
+                    Console.Error.WriteLine($"  [error] {e}");
+                return 1;
+            }
+
+            switch (target)
+            {
+                case "html5":
+                {
+                    var webRuntime = GetOption(args, "--web-runtime") ?? FindWebRuntimeDir();
+                    BundleExporters.ExportHtml5(irPath, webRuntime, outDir);
+                    Console.WriteLine($"Exported HTML5 bundle -> {Path.GetFullPath(outDir)}");
+                    return 0;
+                }
+                case "unity":
+                {
+                    var manifest = BundleExporters.ExportUnity(doc, irPath, outDir);
+                    Console.WriteLine($"Exported Unity UPM bundle -> {Path.GetFullPath(outDir)} (sha256: {manifest.IrSha256[..12]}...)");
+                    return 0;
+                }
+                default:
+                    Console.Error.WriteLine($"Unknown export target '{target}'. Supported in v0.1: html5, unity.");
+                    return 1;
+            }
+        }
+
+        private static GameIrDocument LoadIr(string path)
+        {
+            if (!File.Exists(path))
+                throw new FileNotFoundException($"Game IR file not found: {path}");
+
+            var json = File.ReadAllText(path);
+            return JsonSerializer.Deserialize(json, GameIrJsonContext.Default.GameIrDocument)
+                ?? throw new InvalidDataException("Failed to deserialize Game IR JSON.");
+        }
+
+        private static string? GetOption(string[] args, string name)
+        {
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == name) return args[i + 1];
+            }
+            return null;
+        }
+
+        private static string FindWebRuntimeDir()
+        {
+            var candidates = new[]
+            {
+                Path.Combine(Directory.GetCurrentDirectory(), "web-runtime"),
+                Path.Combine(AppContext.BaseDirectory, "web-runtime"),
+            };
+
+            foreach (var c in candidates)
+            {
+                if (Directory.Exists(c)) return c;
+            }
+
+            return Path.Combine(Directory.GetCurrentDirectory(), "web-runtime");
+        }
+
+        private static int UnknownCommand(string cmd)
+        {
+            Console.Error.WriteLine($"Unknown command '{cmd}'. Run 'kuroko --help' for usage.");
+            return 1;
+        }
+
+        private static void PrintHelp()
+        {
+            Console.WriteLine(
+                """
+                dojin-kuroko (kuroko) — Lightweight BYOM AI Doujin/Indie Game Orchestrator
+
+                Usage:
+                  kuroko doctor [--json]
+                  kuroko validate <path/to/game.ir.json>
+                  kuroko export html5 <path/to/game.ir.json> --out <dir> [--web-runtime <dir>]
+                  kuroko export unity <path/to/game.ir.json> --out <dir>
+                """);
+        }
+    }
+}

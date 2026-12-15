@@ -26,3 +26,25 @@ jobs:
 
       - name: Syntax check web-runtime JS
         run: node --check web-runtime/player.js
+
+  build-and-test-dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build solution
+        run: dotnet build DojinKuroko.sln -c Release
+
+      - name: Smoke test kuroko CLI (doctor, validate, export)
+        run: |
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- doctor --json
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- validate examples/hello-kuroko/game.ir.json
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export html5 examples/hello-kuroko/game.ir.json --out dist/html5
+          dotnet run --project src/DojinKuroko.Cli -c Release --no-build -- export unity examples/hello-kuroko/game.ir.json --out dist/unity
+          test -f dist/html5/index.html
+          test -f dist/unity/kuroko-bundle.json
